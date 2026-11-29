@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Bomberman Clone v1</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        background: #1a1a2e;
+      }
+      #game-container {
+        width: 100vw;
+        height: 100vh;
+      }
+      #game-container canvas {
+        display: block;
+      }
+      /* UI en DOM / HTML-CSS (convention : pas de Three.js dans la couche UI) */
+      #hud {
+        position: fixed;
+        top: 12px;
+        left: 12px;
+        font-family: "Segoe UI", system-ui, sans-serif;
+        color: #fff;
+        background: rgba(0, 0, 0, 0.45);
+        padding: 8px 14px;
+        border-radius: 8px;
+        user-select: none;
+        pointer-events: none;
+      }
+      #hud .title {
+        font-weight: 700;
+        letter-spacing: 0.5px;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="game-container"></div>
+    <div id="hud">
+      <div class="title">BOMBERMAN CLONE v1</div>
+      <div>Score : <span id="hud-score">0</span></div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
