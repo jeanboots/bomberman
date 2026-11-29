@@ -5,9 +5,15 @@ import { bus } from "./game/events";
 import { createInitialState, changeScore } from "./game/state";
 import { Renderer } from "./render/renderer";
 import { LevelRenderer } from "./render/level";
+import { PlayerRenderer } from "./render/player";
 import { MapSystem, parseLevel } from "./systems/map";
+import { KeyboardInput } from "./systems/input";
+import { Player } from "./entities/player";
 import { Hud } from "./ui/hud";
 import level1Data from "./levels/level1.json";
+
+// Spawn du joueur — tuile libre dans le coin bas-gauche (comme l'original 1989).
+const PLAYER_SPAWN = { x: 5, y: 7 };
 
 function main(): void {
   const container = document.getElementById("game-container");
@@ -22,6 +28,12 @@ function main(): void {
   const level = new LevelRenderer(map);
   renderer.scene.add(level.group);
 
+  // Joueur : input clavier (ZQSD/WASD/flèches) → Player (logique pure) → PlayerRenderer.
+  const input = new KeyboardInput();
+  const player = new Player(map, PLAYER_SPAWN.x, PLAYER_SPAWN.y);
+  const playerView = new PlayerRenderer();
+  renderer.scene.add(playerView.group);
+
   // Écoute des événements du bus (la logique émet, l'UI et le rendu réagissent).
   bus.on<{ score: number }>("score:changed", ({ score }) => hud.setScore(score));
 
@@ -32,6 +44,9 @@ function main(): void {
   const loop = new GameLoop((delta) => {
     state.elapsed += delta;
     if (state.status === "running") {
+      player.setInput(input.read());
+      player.update(delta);
+      playerView.sync(player);
       changeScore(state, 0); // no-op : montre le pattern logique → event bus → UI
       bus.emit("score:changed", { score: state.score });
     }
