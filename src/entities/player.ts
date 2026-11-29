@@ -26,6 +26,11 @@ export function tileWorldPos(x: number, y: number, width: number, height: number
   return { x: -width * 0.5 + x + 0.5, y: -height * 0.5 + y + 0.5 };
 }
 
+// Fournit la liste des tuiles bloquées par des entités (bombes, ennemis, items).
+// Gardée hors de MapSystem pour que la carte reste pure : les entités s'ajoutent
+// sans toucher à la logique de grille.
+export type EntityBlockedProvider = (x: number, y: number) => boolean;
+
 export class Player {
   // Coordonnées grille — la tuile occupée (ou vers laquelle on se déplace).
   readonly tilePos: { x: number; y: number };
@@ -33,14 +38,16 @@ export class Player {
   readonly worldPos: { x: number; y: number };
 
   private readonly map: MapSystem;
+  private readonly entityBlocked: EntityBlockedProvider | null;
   private input: PlayerInput = NO_INPUT;
   // Tuile vers laquelle on se déplace (null quand on est posé sur tilePos).
   private from: { x: number; y: number } | null = null;
   private to: { x: number; y: number } | null = null;
   private t = 0; // progression du déplacement from → to, dans [0..1]
 
-  constructor(map: MapSystem, startX: number, startY: number) {
+  constructor(map: MapSystem, startX: number, startY: number, entityBlocked?: EntityBlockedProvider) {
     this.map = map;
+    this.entityBlocked = entityBlocked ?? null;
     if (!map.inBounds(startX, startY) || map.isBlockedAt(startX, startY)) {
       throw new Error(`Spawn du joueur invalide en (${startX}, ${startY})`);
     }
@@ -62,7 +69,7 @@ export class Player {
         if (!dir) break;
         const nx = this.tilePos.x + dir.dx;
         const ny = this.tilePos.y + dir.dy;
-        if (this.map.isBlockedAt(nx, ny)) break; // mur ou bord de carte : bloqué
+        if (this.isBlockedAt(nx, ny)) break; // mur, bord de carte ou entité : bloqué
         this.from = { ...this.tilePos };
         this.to = { x: nx, y: ny };
         this.t = 0;
@@ -94,6 +101,12 @@ export class Player {
       this.worldPos.x = p.x;
       this.worldPos.y = p.y;
     }
+  }
+
+  // Tuile bloquée = mur/bord de carte (MapSystem) OU entité posée dessus (bombe, ennemi…).
+  private isBlockedAt(x: number, y: number): boolean {
+    if (this.map.isBlockedAt(x, y)) return true;
+    return this.entityBlocked?.(x, y) ?? false;
   }
 
   // Direction depuis l'input (une seule direction active à la fois — cf. KeyboardInput).

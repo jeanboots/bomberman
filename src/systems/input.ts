@@ -12,6 +12,7 @@ const DOWN = new Set(["KeyS", "ArrowDown"]);
 export class KeyboardInput {
   private held = new Set<string>(); // code des touches actuellement maintenues
   private lastDir: keyof PlayerInput | null = null; // dernière direction pressée
+  private bombPressed = false; // Espace : edge-triggered, consommé une fois par frame
 
   constructor(target: Window = window) {
     target.addEventListener("keydown", this.onKeyDown);
@@ -46,7 +47,19 @@ export class KeyboardInput {
     return null;
   }
 
+  // Consomme le pressage d'Espace (une bombe par appui, pas par frame).
+  consumeBomb(): boolean {
+    const pressed = this.bombPressed;
+    this.bombPressed = false;
+    return pressed;
+  }
+
   private onKeyDown = (e: KeyboardEvent): void => {
+    if (e.code === "Space") {
+      e.preventDefault(); // pas de scroll de page avec Espace
+      this.bombPressed = true;
+      return;
+    }
     const dir = this.directionOf(e.code);
     if (!dir) return;
     e.preventDefault(); // pas de scroll de page avec les flèches
