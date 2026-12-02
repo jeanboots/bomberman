@@ -1,27 +1,15 @@
-import { GRID_HEIGHT, GRID_WIDTH } from '../game/config';
+/** Types de tuiles d'un niveau (valeurs telles qu'écrites dans le JSON). */
+export type TileType = 'EMPTY' | 'DESTRUCTIBLE' | 'INDESTRUCTIBLE' | 'DOOR' | 'KEY_BLOCK';
 
-/** Types de cellules d'une carte. */
-export type CellType = 'empty' | 'wall' | 'brick';
-
-/** Données d'un niveau — BM-02 chargera les vraies cartes en JSON. */
+/**
+ * Données d'un niveau au format JSON : `{ width, height, tiles }`.
+ * Les fichiers de niveaux vivent dans ce dossier (ex. `level1.json`).
+ */
 export interface LevelData {
-  name: string;
+  /** Nombre de colonnes. */
   width: number;
+  /** Nombre de lignes. */
   height: number;
-  /** Grille de cellules, ligne 0 en haut (row-major). */
-  cells: CellType[][];
-}
-
-/** Niveau vide par défaut (squelette — rempli par les tickets suivants). */
-export function createEmptyLevel(): LevelData {
-  const cells: CellType[][] = [];
-  for (let y = 0; y < GRID_HEIGHT; y++) {
-    cells.push(new Array<CellType>(GRID_WIDTH).fill('empty'));
-  }
-  return {
-    name: 'level-1',
-    width: GRID_WIDTH,
-    height: GRID_HEIGHT,
-    cells,
-  };
+  /** Grille de tuiles, ligne 0 en haut (row-major). */
+  tiles: TileType[][];
 }

@@ -89,6 +89,22 @@ export class GameRenderer {
     this.resize(container.clientWidth || window.innerWidth, container.clientHeight || window.innerHeight);
   }
 
+  /**
+   * Ajoute un objet à la scène et enregistre ses géométries/matériaux pour le
+   * `dispose()`. À utiliser pour les objets créés hors de ce renderer
+   * (niveau, entités…).
+   */
+  addObject(object: THREE.Object3D): void {
+    this.scene.add(object);
+    object.traverse((child) => {
+      if (child instanceof THREE.Mesh || child instanceof THREE.LineSegments) {
+        this.disposables.push(child.geometry);
+        const materials = Array.isArray(child.material) ? child.material : [child.material];
+        for (const material of materials) this.disposables.push(material);
+      }
+    });
+  }
+
   /** Ajuste le viewport et le frustum de la caméra (la grille reste centrée). */
   resize(width: number, height: number): void {
     if (width <= 0 || height <= 0) return;

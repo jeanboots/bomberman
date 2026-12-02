@@ -1,7 +1,10 @@
 import { GameLoop } from './game/loop';
 import { createInitialState, updateState } from './game/state';
 import { GameRenderer } from './render/renderer';
+import { buildLevel } from './render/level';
+import { parseLevel } from './systems/map';
 import { Hud } from './ui/hud';
+import level1Data from './levels/level1.json';
 
 function main(): void {
   const container = document.querySelector<HTMLDivElement>('#app');
@@ -10,8 +13,13 @@ function main(): void {
   // Logique (TS pur)
   const state = createInitialState();
 
+  // Carte : données JSON → validation typée → meshes 3D dans la scène.
+  const levelData = parseLevel(level1Data);
+  const levelGroup = buildLevel(levelData);
+
   // Rendu (Three.js) + interface (DOM)
   const renderer = new GameRenderer(container);
+  renderer.addObject(levelGroup);
   const hud = new Hud(document.body);
 
   window.addEventListener('resize', () => {
