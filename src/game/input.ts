@@ -28,6 +28,8 @@ const KEY_DIRECTIONS: Record<string, Direction> = {
 export class KeyboardInput {
   /** Codes des touches maintenues, dans l'ordre de pression. */
   private readonly heldKeys: string[] = [];
+  /** Espace pressé depuis la dernière frame (edge-triggered : une bombe par appui). */
+  private bombPressed = false;
 
   constructor(private readonly target: Window) {
     target.addEventListener('keydown', this.onKeyDown);
@@ -41,6 +43,13 @@ export class KeyboardInput {
     return last === undefined ? null : KEY_DIRECTIONS[last];
   }
 
+  /** Consomme le pressage d'Espace (à appeler chaque frame, une seule fois). */
+  consumeBomb(): boolean {
+    const pressed = this.bombPressed;
+    this.bombPressed = false;
+    return pressed;
+  }
+
   dispose(): void {
     this.target.removeEventListener('keydown', this.onKeyDown);
     this.target.removeEventListener('keyup', this.onKeyUp);
@@ -48,6 +57,11 @@ export class KeyboardInput {
   }
 
   private onKeyDown = (event: KeyboardEvent): void => {
+    if (event.code === 'Space') {
+      event.preventDefault(); // évite le défilement de page avec Espace
+      if (!event.repeat) this.bombPressed = true; // un appui = une bombe, pas par frame
+      return;
+    }
     if (!(event.code in KEY_DIRECTIONS)) return;
     event.preventDefault(); // évite le défilement de page avec les flèches
     if (!this.heldKeys.includes(event.code)) this.heldKeys.push(event.code);

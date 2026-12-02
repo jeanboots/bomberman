@@ -1,0 +1,36 @@
+/**
+ * Bus d'événements du jeu (TS pur, sans Three.js) — découple la logique des
+ * réactions (UI, rendu, autres systèmes). Les payloads sont typés par
+ * `GameEventMap` : ajouter un événement = l'ajouter ici.
+ */
+export interface GameEventMap {
+  /** Une bombe a atteint la fin de son délai (hook BM-05 : calculer la portée). */
+  'bomb:exploded': { x: number; y: number };
+}
+
+type Listener<T> = (payload: T) => void;
+
+export class EventBus {
+  private readonly listeners = new Map<string, Set<Listener<unknown>>>();
+
+  /** S'abonne à un événement ; retourne une fonction pour se désabonner. */
+  on<K extends keyof GameEventMap>(event: K, listener: Listener<GameEventMap[K]>): () => void {
+    const set = this.listeners.get(event) ?? new Set<Listener<unknown>>();
+    this.listeners.set(event, set);
+    set.add(listener as Listener<unknown>);
+    return () => {
+      set.delete(listener as Listener<unknown>);
+    };
+  }
+
+  /** Émet un événement vers tous les abonnés (aucun si personne n'écoute). */
+  emit<K extends keyof GameEventMap>(event: K, payload: GameEventMap[K]): void {
+    const set = this.listeners.get(event);
+    if (set === undefined) return;
+    // Copie : un abonné peut se désabonner (ou s'abonner) pendant l'émission.
+    for (const listener of [...set]) listener(payload);
+  }
+}
+
+/** Bus partagé par toute l'application (un seul jeu à la fois). */
+export const bus = new EventBus();
