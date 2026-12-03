@@ -1,0 +1,132 @@
+name: Deploy preview (PR)
+
+# Déploie le build de production dans un sous-dossier par PR sur GitHub Pages
+# et commente le lien de test sur la PR. Le site est 100 % statique : pas de backend.
+#
+# Résultat : chaque PR ouverte se voit attribuer une URL unique, mise à jour à
+# chaque push sur la branche, et retirée quand la PR est fermée.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+
+permissions:
+  contents: write        # push vers la branche gh-pages
+  pull-requests: write   # commentaire sur la PR
+
+concurrency:
+  group: preview-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  deploy-preview:
+    if: github.event.action != 'closed'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Activer GitHub Pages (best effort)
+        # Pointe la source Pages vers la branche gh-pages. Si le token n'a pas le
+        # droit, on avertit et on continue : active-le alors manuellement une fois
+        # (Settings > Pages > Build and deployment > Deploy from a branch > gh-pages / root).
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh api -X PUT "repos/${GITHUB_REPOSITORY}/pages" \
+            -f 'source[branch]=gh-pages' -f 'source[path]=/' \
+            || echo "::warning::Pages non activable via API — active-le manuellement (Settings > Pages > Deploy from a branch > gh-pages / root)"
+
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      # --base=./ rend les chemins d'assets relatifs, donc le build fonctionne
+      # quel que soit le sous-dossier où il est servi (pr-<n>/).
+      - name: Build (base relative)
+        run: npm run build -- --base=./
+
+      - name: Déployer sur gh-pages/pr-<n>/
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          PR="${{ github.event.pull_request.number }}"
+          REPO="${GITHUB_REPOSITORY}"
+          OWNER="${REPO%%/*}"
+          NAME="${REPO##*/}"
+          BASE="https://${OWNER}.github.io/${NAME}"
+
+          work="$(mktemp -d)"; cd "$work"
+          if git ls-remote --exit-code --heads "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" gh-pages >/dev/null 2>&1; then
+            git clone --depth 1 --branch gh-pages "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" site
+          else
+            mkdir site && (cd site && git init -q -b gh-pages)
+          fi
+          cd site
+
+          rm -rf "pr-${PR}"
+          mkdir -p "pr-${PR}"
+          cp -r "${GITHUB_WORKSPACE}/dist/." "pr-${PR}/"
+
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if ! git diff --cached --quiet; then
+            git commit -q -m "Deploy preview for PR #${PR}"
+            git push -q origin gh-pages
+          fi
+
+          echo "PREVIEW_URL=${BASE}/pr-${PR}/" >> "$GITHUB_ENV"
+
+      - name: Commenter le lien sur la PR
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          PR="${{ github.event.pull_request.number }}"
+          REPO="${GITHUB_REPOSITORY}"
+          MARKER="<!-- bomberman-preview -->"
+          BODY="${MARKER}
+          🚀 **Lien de test** (mis à jour à chaque push sur la branche) :
+
+          👉 ${PREVIEW_URL}"
+
+          # On met à jour notre propre commentaire s'il existe, sinon on en crée un.
+          id="$(gh api "repos/${REPO}/issues/${PR}/comments" \
+                 --jq '.[] | select(.body | contains("bomberman-preview")) | .id' | head -n1 || true)"
+          if [ -n "${id}" ]; then
+            gh api -X PATCH "repos/${REPO}/issues/comments/${id}" -f body="${BODY}" >/dev/null
+          else
+            gh api -X POST "repos/${REPO}/issues/${PR}/comments" -f body="${BODY}" >/dev/null
+          fi
+
+  cleanup-on-close:
+    if: github.event.action == 'closed'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Retirer pr-<n>/ de gh-pages
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          PR="${{ github.event.pull_request.number }}"
+          REPO="${GITHUB_REPOSITORY}"
+          work="$(mktemp -d)"; cd "$work"
+          git clone --depth 1 --branch gh-pages "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" site || exit 0
+          cd site
+          rm -rf "pr-${PR}"
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if ! git diff --cached --quiet; then
+            git commit -q -m "Remove preview for closed PR #${PR}"
+            git push -q origin gh-pages
+          fi
