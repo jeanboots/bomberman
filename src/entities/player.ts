@@ -37,7 +37,7 @@ export class Player extends Entity {
   private progress = 0;
   /** `true` pendant la traversée d'une tuile. */
   private moving = false;
-  /** Dernière direction regardée (dernière touche pressée), pour le placement de bombe. */
+  /** Dernière direction regardée (dernière touche pressée). */
   private currentFacing: Direction | null = null;
 
   constructor(
@@ -110,5 +110,22 @@ export class Player extends Entity {
     // Position interpolée entre les centres des deux tuiles.
     this.position.x = this.fromX + (this.toX - this.fromX) * this.progress;
     this.position.y = this.fromY + (this.toY - this.fromY) * this.progress;
+  }
+
+  /**
+   * Interrompt le déplacement en cours et pose le joueur sur sa tuile cible.
+   * Sert au démarrage de la visée de bombe (BM-19) : pendant le maintien
+   * d'Espace le joueur est gelé, il doit donc être sur une tuile stable pour
+   * que le placement soit non ambigu.
+   */
+  settle(): void {
+    if (!this.moving) return;
+    this.fromX = this.toX;
+    this.fromY = this.toY;
+    this.progress = 0;
+    this.moving = false;
+    // `position` est normalement recalculée dans `update`, qui est sauté pendant la visée.
+    this.position.x = this.toX;
+    this.position.y = this.toY;
   }
 }

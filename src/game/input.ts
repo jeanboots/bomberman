@@ -24,12 +24,22 @@ const KEY_DIRECTIONS: Record<string, Direction> = {
 /**
  * Capture du clavier (TS pur + DOM, pas de Three.js). La dernière touche pressée
  * définit la direction active ; relâcher toutes les touches la remet à `null`.
+ *
+ * Pose de bombe (BM-19) : maintenir Espace entre en état de visée — le joueur
+ * est gelé et les touches de direction ne servent qu'à viser. C'est au
+ * **relâchement** d'Espace que la bombe est posée, pas à l'appui.
  */
 export class KeyboardInput {
   /** Codes des touches maintenues, dans l'ordre de pression. */
   private readonly heldKeys: string[] = [];
-  /** Espace pressé depuis la dernière frame (edge-triggered : une bombe par appui). */
-  private bombPressed = false;
+  /** Espace maintenu (état de visée, BM-19). */
+  private spaceHeld = false;
+  /** Visée : dernière direction pressée pendant le maintien d'Espace, ou `null`. */
+  private aim: Direction | null = null;
+  /** Espace pressé depuis la dernière frame (edge-triggered). */
+  private spacePressed = false;
+  /** Espace relâché depuis la dernière frame (edge-triggered : une bombe par relâchement). */
+  private bombReleased = false;
 
   constructor(private readonly target: Window) {
     target.addEventListener('keydown', this.onKeyDown);
@@ -43,11 +53,28 @@ export class KeyboardInput {
     return last === undefined ? null : KEY_DIRECTIONS[last];
   }
 
-  /** Consomme le pressage d'Espace (à appeler chaque frame, une seule fois). */
-  consumeBomb(): boolean {
-    const pressed = this.bombPressed;
-    this.bombPressed = false;
+  /** `true` pendant que Espace est maintenu (état de visée, BM-19). */
+  get isAiming(): boolean {
+    return this.spaceHeld;
+  }
+
+  /** Visée en cours : dernière direction pressée pendant le maintien, ou `null`. */
+  get aimDirection(): Direction | null {
+    return this.aim;
+  }
+
+  /** Consomme l'appui d'Espace (à appeler chaque frame, une seule fois). */
+  consumeSpacePress(): boolean {
+    const pressed = this.spacePressed;
+    this.spacePressed = false;
     return pressed;
+  }
+
+  /** Consomme le relâchement d'Espace : c'est au relâchement que la bombe est posée (BM-19). */
+  consumeBombRelease(): boolean {
+    const released = this.bombReleased;
+    this.bombReleased = false;
+    return released;
   }
 
   dispose(): void {
@@ -59,21 +86,38 @@ export class KeyboardInput {
   private onKeyDown = (event: KeyboardEvent): void => {
     if (event.code === 'Space') {
       event.preventDefault(); // évite le défilement de page avec Espace
-      if (!event.repeat) this.bombPressed = true; // un appui = une bombe, pas par frame
+      if (!event.repeat) {
+        this.spaceHeld = true;
+        this.aim = null; // un nouvel appui repart sur une visée vierge
+        this.spacePressed = true;
+      }
       return;
     }
     if (!(event.code in KEY_DIRECTIONS)) return;
     event.preventDefault(); // évite le défilement de page avec les flèches
     if (!this.heldKeys.includes(event.code)) this.heldKeys.push(event.code);
+    // BM-19 : une direction pressée pendant que Espace est maintenu définit la visée.
+    if (this.spaceHeld && !event.repeat) this.aim = KEY_DIRECTIONS[event.code];
   };
 
   private onKeyUp = (event: KeyboardEvent): void => {
+    if (event.code === 'Space') {
+      if (this.spaceHeld) {
+        this.spaceHeld = false;
+        this.bombReleased = true; // relâchement → pose de la bombe
+      }
+      return;
+    }
     const index = this.heldKeys.indexOf(event.code);
     if (index !== -1) this.heldKeys.splice(index, 1);
   };
 
-  /** Une perte de focus peut faire rater des `keyup` : on relâche tout. */
+  /** Une perte de focus peut faire rater des `keyup` : on relâche tout (sans poser de bombe). */
   private onBlur = (): void => {
     this.heldKeys.length = 0;
+    this.spaceHeld = false;
+    this.aim = null;
+    this.spacePressed = false;
+    this.bombReleased = false;
   };
 }
