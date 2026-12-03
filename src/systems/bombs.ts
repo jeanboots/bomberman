@@ -36,7 +36,7 @@ export class BombSystem {
     return this.bombs.size;
   }
 
-  /** Limite de bombes actives (le power-up « +1 » viendra à BM-07). */
+  /** Limite de bombes actives — synchronisée par `PickupSystem` (BM-07). */
   setMaxBombs(n: number): void {
     this.maxBombs = Math.max(0, n);
   }

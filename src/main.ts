@@ -14,6 +14,7 @@ import { MapSystem, parseLevel } from './systems/map';
 import { BombSystem } from './systems/bombs';
 import { ExplosionSystem } from './systems/explosion';
 import { ItemSystem } from './systems/items';
+import { PickupSystem } from './systems/pickup';
 import { Hud } from './ui/hud';
 import level1Data from './levels/level1.json';
 
@@ -38,6 +39,9 @@ function main(): void {
   // sur un DESTRUCTIBLE, clé TOUJOURS sur un KEY_BLOCK. Branché sur `tile:destroyed`.
   const items = new ItemSystem();
   const player = new Player(PLAYER_SPAWN_X, PLAYER_SPAWN_Y, map, (x, y) => bombs.isTileOccupied(x, y));
+  // Ramassage des power-ups (BM-07) : le joueur entrant dans une tuile avec un
+  // item voit son effet appliqué aux stats ; `item:picked` est émis sur le bus.
+  const pickups = new PickupSystem(player, items, bombs, explosions);
   const input = new KeyboardInput(window);
   const playerMesh = createPlayerMesh();
   const bombView = new BombView(levelData.width, levelData.height);
@@ -79,6 +83,9 @@ function main(): void {
       // et durée de vie des explosions actives.
       bombs.update(dt);
       explosions.update(dt);
+      // Ramassage (BM-07) : après les mises à jour du monde, le joueur ramasse
+      // l'item éventuel de sa tuile (stats + `item:picked`).
+      pickups.update(dt);
     },
     render: () => {
       hud.update(state);

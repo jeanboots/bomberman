@@ -1,4 +1,5 @@
 import type { TileType } from '../levels/level';
+import type { ItemType } from '../entities/item';
 
 /**
  * Bus d'événements du jeu (TS pur, sans Three.js) — découple la logique des
@@ -12,6 +13,8 @@ export interface GameEventMap {
   'explosion:start': { x: number; y: number };
   /** Un bloc vient d'être détruit par une explosion (`type` = DESTRUCTIBLE ou KEY_BLOCK). */
   'tile:destroyed': { x: number; y: number; type: TileType };
+  /** Le joueur a ramassé un item au sol (BM-07) — hook pour le HUD / l'audio. */
+  'item:picked': { x: number; y: number; type: ItemType };
 }
 
 type Listener<T> = (payload: T) => void;
