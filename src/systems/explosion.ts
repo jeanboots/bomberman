@@ -95,8 +95,8 @@ export class ExplosionSystem {
   /**
    * Détonne une explosion en (x, y). La flamme se propage dans les 4 directions
    * jusqu'à `BOMB_RANGE` tuiles : elle s'arrête sur un INDESTRUCTIBLE (et sur
-   * DOOR / KEY_BLOCK), détruit un DESTRUCTIBLE puis s'arrête, et déclenche la
-   * réaction en chaîne d'une bombe touchée. Émet `explosion:start`.
+   * DOOR), détruit un DESTRUCTIBLE ou un KEY_BLOCK puis s'arrête, et déclenche
+   * la réaction en chaîne d'une bombe touchée. Émet `explosion:start`.
    */
   explode(x: number, y: number): void {
     const tiles: ExplosionTile[] = [{ x, y, distance: 0 }];
@@ -108,14 +108,15 @@ export class ExplosionSystem {
         if (!this.map.inBounds(tx, ty)) break; // bord de la grille
 
         const tile = this.map.tileAt(tx, ty);
-        if (tile === 'DESTRUCTIBLE') {
-          // Détruit le bloc puis s'arrête.
+        if (tile === 'DESTRUCTIBLE' || tile === 'KEY_BLOCK') {
+          // Détruit le bloc puis s'arrête. Le type est transmis : `ItemSystem`
+          // (BM-06) en déduit le drop (power-up aléatoire ou clé).
           this.map.destroyAt(tx, ty);
-          bus.emit('tile:destroyed', { x: tx, y: ty });
+          bus.emit('tile:destroyed', { x: tx, y: ty, type: tile });
           tiles.push({ x: tx, y: ty, distance });
           break;
         }
-        if (tile !== 'EMPTY') break; // INDESTRUCTIBLE / DOOR / KEY_BLOCK : s'arrête
+        if (tile !== 'EMPTY') break; // INDESTRUCTIBLE / DOOR : s'arrête
 
         // Tuile libre : une bombe posée dessus détone en réaction en chaîne,
         // et la flamme s'arrête sur elle.
