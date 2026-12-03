@@ -5,11 +5,13 @@ import { PLAYER_SPAWN_X, PLAYER_SPAWN_Y } from './game/config';
 import { bus } from './game/events';
 import { Player } from './entities/player';
 import { GameRenderer } from './render/renderer';
-import { buildLevel, tileWorldPosition } from './render/level';
+import { buildLevel, removeTileMesh, tileWorldPosition } from './render/level';
 import { createPlayerMesh, PLAYER_MESH_HEIGHT } from './render/player';
 import { BombView } from './render/bomb';
+import { ExplosionView } from './render/explosion';
 import { MapSystem, parseLevel } from './systems/map';
 import { BombSystem } from './systems/bombs';
+import { ExplosionSystem } from './systems/explosion';
 import { Hud } from './ui/hud';
 import level1Data from './levels/level1.json';
 
@@ -28,14 +30,21 @@ function main(): void {
   // Bombes (BM-04) : Espace pose une bombe sur la tuile devant le joueur.
   // La bombe occupe son tile : elle bloque le déplacement du joueur.
   const bombs = new BombSystem(map);
+  // Explosions (BM-05) : portée + réactions en chaîne, branchées sur `bomb:exploded`.
+  const explosions = new ExplosionSystem(map, bombs);
   const player = new Player(PLAYER_SPAWN_X, PLAYER_SPAWN_Y, map, (x, y) => bombs.isTileOccupied(x, y));
   const input = new KeyboardInput(window);
   const playerMesh = createPlayerMesh();
   const bombView = new BombView(levelData.width, levelData.height);
+  const explosionView = new ExplosionView(levelData.width, levelData.height);
 
-  // Hook BM-05 : le système d'explosions s'y branchera pour calculer la portée.
+  // Détonation → calcul de la portée et des réactions en chaîne (BM-05).
   bus.on('bomb:exploded', ({ x, y }) => {
-    console.info(`[bombs] détonation en (${x}, ${y}) — portée à implémenter (BM-05)`);
+    explosions.explode(x, y);
+  });
+  // Un bloc DESTRUCTIBLE détruit par une explosion disparaît du niveau 3D.
+  bus.on('tile:destroyed', ({ x, y }) => {
+    removeTileMesh(levelGroup, x, y);
   });
 
   // Rendu (Three.js) + interface (DOM)
@@ -43,6 +52,7 @@ function main(): void {
   renderer.addObject(levelGroup);
   renderer.addObject(playerMesh);
   renderer.addObject(bombView.group);
+  renderer.addObject(explosionView.group);
   const hud = new Hud(document.body);
 
   window.addEventListener('resize', () => {
@@ -58,7 +68,10 @@ function main(): void {
       if (input.consumeBomb() && player.isSettled && player.facing !== null) {
         bombs.placeBomb(player.tilePos.x, player.tilePos.y, player.facing);
       }
+      // Détonations → explosions.explode via le bus ; puis réactions en chaîne
+      // et durée de vie des explosions actives.
       bombs.update(dt);
+      explosions.update(dt);
     },
     render: () => {
       hud.update(state);
@@ -66,6 +79,7 @@ function main(): void {
       const pos = tileWorldPosition(player.x, player.y, levelData.width, levelData.height);
       playerMesh.position.set(pos.x, PLAYER_MESH_HEIGHT / 2, pos.z);
       bombView.sync(bombs.activeBombs);
+      explosionView.sync(explosions.activeExplosions);
       renderer.render();
     },
   });

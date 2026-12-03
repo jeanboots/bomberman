@@ -41,3 +41,19 @@ export function buildLevel(data: LevelData): THREE.Group {
 
   return group;
 }
+
+/**
+ * Retire le mesh d'une tuile du groupe de niveau (bloc DESTRUCTIBLE détruit par
+ * une explosion) et libère sa géométrie/matériau.
+ */
+export function removeTileMesh(group: THREE.Group, x: number, y: number): void {
+  for (const child of group.children) {
+    if (child.userData.x !== x || child.userData.y !== y) continue;
+    group.remove(child);
+    const mesh = child as THREE.Mesh;
+    mesh.geometry.dispose();
+    const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    for (const material of materials) material.dispose();
+    return;
+  }
+}
