@@ -10,6 +10,8 @@ export interface GameEventMap {
   'explosion:start': { x: number; y: number };
   /** Un bloc DESTRUCTIBLE vient d'être détruit par une explosion. */
   'tile:destroyed': { x: number; y: number };
+  /** Un ennemi a été tué par une explosion (`x, y` = tuile de sa mort) — le score sera branché dessus. */
+  'enemy:killed': { x: number; y: number };
 }
 
 type Listener<T> = (payload: T) => void;

@@ -12,7 +12,9 @@ import { ExplosionView } from './render/explosion';
 import { MapSystem, parseLevel } from './systems/map';
 import { BombSystem } from './systems/bombs';
 import { ExplosionSystem } from './systems/explosion';
+import { EnemySystem } from './systems/enemies';
 import { Hud } from './ui/hud';
+import { EnemyView } from './render/enemy';
 import level1Data from './levels/level1.json';
 
 function main(): void {
@@ -32,11 +34,15 @@ function main(): void {
   const bombs = new BombSystem(map);
   // Explosions (BM-05) : portée + réactions en chaîne, branchées sur `bomb:exploded`.
   const explosions = new ExplosionSystem(map, bombs);
+  // Ennemis (BM-08) : patrouille + mort par explosion. Leur tuile ancrée est
+  // déclarée à BombSystem : elle bloque le joueur et le placement de bombes.
+  const enemies = new EnemySystem(levelData, map, bombs, explosions);
   const player = new Player(PLAYER_SPAWN_X, PLAYER_SPAWN_Y, map, (x, y) => bombs.isTileOccupied(x, y));
   const input = new KeyboardInput(window);
   const playerMesh = createPlayerMesh();
   const bombView = new BombView(levelData.width, levelData.height);
   const explosionView = new ExplosionView(levelData.width, levelData.height);
+  const enemyView = new EnemyView(levelData.width, levelData.height);
 
   // Détonation → calcul de la portée et des réactions en chaîne (BM-05).
   bus.on('bomb:exploded', ({ x, y }) => {
@@ -53,6 +59,7 @@ function main(): void {
   renderer.addObject(playerMesh);
   renderer.addObject(bombView.group);
   renderer.addObject(explosionView.group);
+  renderer.addObject(enemyView.group);
   const hud = new Hud(document.body);
 
   window.addEventListener('resize', () => {
@@ -72,6 +79,8 @@ function main(): void {
       // et durée de vie des explosions actives.
       bombs.update(dt);
       explosions.update(dt);
+      // Ennemis (BM-08) : mort par explosion, puis patrouille.
+      enemies.update(dt);
     },
     render: () => {
       hud.update(state);
@@ -80,6 +89,7 @@ function main(): void {
       playerMesh.position.set(pos.x, PLAYER_MESH_HEIGHT / 2, pos.z);
       bombView.sync(bombs.activeBombs);
       explosionView.sync(explosions.activeExplosions);
+      enemyView.sync(enemies.activeEnemies);
       renderer.render();
     },
   });

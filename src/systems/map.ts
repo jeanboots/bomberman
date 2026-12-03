@@ -1,8 +1,8 @@
-import type { LevelData, TileType } from '../levels/level';
+import type { EnemySpawn, LevelData, TileType } from '../levels/level';
 
 // Ré-exportés ici : `src/systems/map.ts` est le point d'entrée de l'API grille
 // pour les autres systèmes (mouvement, bombes…).
-export type { LevelData, TileType };
+export type { EnemySpawn, LevelData, TileType };
 
 const TILE_TYPES: readonly TileType[] = ['EMPTY', 'DESTRUCTIBLE', 'INDESTRUCTIBLE', 'DOOR', 'KEY_BLOCK'];
 
@@ -10,7 +10,9 @@ const TILE_TYPES: readonly TileType[] = ['EMPTY', 'DESTRUCTIBLE', 'INDESTRUCTIBL
  * Valide et convertit un niveau JSON (chargé par Vite en `string[][]`)
  * en `LevelData` typée. Lève une erreur si le format est incohérent.
  */
-export function parseLevel(raw: { width: number; height: number; tiles: string[][] }): LevelData {
+export function parseLevel(
+  raw: { width: number; height: number; tiles: string[][]; enemies?: readonly EnemySpawn[] },
+): LevelData {
   if (!Array.isArray(raw.tiles) || raw.tiles.length !== raw.height) {
     throw new Error(`Niveau invalide : ${raw.tiles?.length ?? 0} lignes pour une hauteur de ${raw.height}`);
   }
@@ -25,7 +27,34 @@ export function parseLevel(raw: { width: number; height: number; tiles: string[]
       return tile as TileType;
     });
   });
-  return { width: raw.width, height: raw.height, tiles };
+
+  const data: LevelData = { width: raw.width, height: raw.height, tiles };
+
+  // Positions des ennemis : coordonnées entières dans la grille, sur une tuile
+  // vide (un ennemi ne naît pas dans un mur), et sans doublon.
+  if (raw.enemies !== undefined) {
+    const seen = new Set<string>();
+    data.enemies = raw.enemies.map((spawn, index) => {
+      const { x, y } = spawn;
+      if (!Number.isInteger(x) || !Number.isInteger(y)) {
+        throw new Error(`Niveau invalide : ennemi ${index} a des coordonnées non entières (${x}, ${y})`);
+      }
+      if (x < 0 || y < 0 || x >= raw.width || y >= raw.height) {
+        throw new Error(`Niveau invalide : ennemi ${index} hors limites en (${x}, ${y})`);
+      }
+      if (tiles[y][x] !== 'EMPTY') {
+        throw new Error(`Niveau invalide : ennemi ${index} sur une tuile non vide en (${x}, ${y})`);
+      }
+      const key = `${x},${y}`;
+      if (seen.has(key)) {
+        throw new Error(`Niveau invalide : deux ennemis sur la même tuile en (${x}, ${y})`);
+      }
+      seen.add(key);
+      return { x, y };
+    });
+  }
+
+  return data;
 }
 
 /**
