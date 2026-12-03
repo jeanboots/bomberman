@@ -12,6 +12,8 @@ export interface GameEventMap {
   'explosion:start': { x: number; y: number };
   /** Un bloc vient d'être détruit par une explosion (`type` = DESTRUCTIBLE ou KEY_BLOCK). */
   'tile:destroyed': { x: number; y: number; type: TileType };
+  /** La clé du niveau est ramassée : la porte de sortie s'ouvre (`DoorSystem`, BM-11). */
+  'key:picked': { x: number; y: number };
 }
 
 type Listener<T> = (payload: T) => void;

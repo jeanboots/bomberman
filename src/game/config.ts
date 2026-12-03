@@ -29,3 +29,6 @@ export const EXPLOSION_DURATION = 0.6;
 
 /** Délai avant qu'une bombe touchée par une explosion ne détonne à son tour (secondes). */
 export const CHAIN_EXPLOSION_DELAY = 0.3;
+
+/** Durée de l'animation d'ouverture de la porte, en secondes (BM-11). */
+export const DOOR_OPEN_DURATION = 1;
