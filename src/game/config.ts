@@ -18,11 +18,17 @@ export const PLAYER_SPAWN_Y = GRID_HEIGHT - 2;
 /** Délai de détonation d'une bombe (secondes). */
 export const BOMB_FUSE = 2;
 
-/** Nombre de bombes actives autorisées au départ (le power-up « +1 » viendra à BM-07). */
+/** Nombre de bombes actives autorisées au départ (augmenté par BOMB_PLUS, BM-07). */
 export const INITIAL_MAX_BOMBS = 1;
 
-/** Portée d'une explosion : tuiles parcourues par direction (2 au départ, le power-up viendra à BM-07). */
+/** Portée d'une explosion : tuiles parcourues par direction (2 au départ, augmentée par RANGE_PLUS, BM-07). */
 export const BOMB_RANGE = 2;
+
+/** Facteur de vitesse du power-up SPEED (x1.5, comme l'original). */
+export const SPEED_BOOST_FACTOR = 1.5;
+
+/** Durée du power-up SPEED (secondes) — la vitesse revient à la normale ensuite. */
+export const SPEED_BOOST_DURATION = 10;
 
 /** Durée de vie d'une explosion active (secondes) — zone de dégâts + rendu. */
 export const EXPLOSION_DURATION = 0.6;

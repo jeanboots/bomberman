@@ -1,4 +1,5 @@
 import type { TileType } from '../levels/level';
+import type { ItemType } from '../entities/item';
 
 /**
  * Bus d'événements du jeu (TS pur, sans Three.js) — découple la logique des
@@ -14,6 +15,8 @@ export interface GameEventMap {
   'tile:destroyed': { x: number; y: number; type: TileType };
   /** La clé du niveau est ramassée : la porte de sortie s'ouvre (`DoorSystem`, BM-11). */
   'key:picked': { x: number; y: number };
+  /** Le joueur a ramassé un item au sol (BM-07) — hook pour le HUD / l'audio. */
+  'item:picked': { x: number; y: number; type: ItemType };
 }
 
 type Listener<T> = (payload: T) => void;

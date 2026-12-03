@@ -36,29 +36,45 @@ export class BombSystem {
     return this.bombs.size;
   }
 
-  /** Limite de bombes actives (le power-up « +1 » viendra à BM-07). */
+  /** Limite de bombes actives — synchronisée par `PickupSystem` (BM-07). */
   setMaxBombs(n: number): void {
     this.maxBombs = Math.max(0, n);
   }
 
   /**
-   * Pose une bombe sur la tuile devant le joueur (`facing` : direction regardée).
-   * Retourne `false` si refusée : aucune direction, limite de bombes actives
-   * atteinte, ou tuile cible occupée (mur / bloc, bombe, ennemi, item).
+   * Pose une bombe au relâchement d'Espace (BM-19). Tuile cible : la case
+   * adjacente dans la direction visée (`aim`) si elle est posable, sinon la
+   * case du joueur (fallback). Retourne `false` si refusée : limite de bombes
+   * actives atteinte (rien ne se passe alors, fallback compris), ou tuile
+   * cible occupée (mur / bloc, bombe, ennemi, item).
    */
-  placeBomb(playerX: number, playerY: number, facing: Direction | null): boolean {
-    if (facing === null) return false;
+  placeBomb(playerX: number, playerY: number, aim: Direction | null): boolean {
     if (this.bombs.size >= this.maxBombs) return false;
 
-    const x = playerX + facing.x;
-    const y = playerY + facing.y;
+    // Cible : case adjacente dans la direction visée si posable, sinon case du joueur.
+    let x = playerX;
+    let y = playerY;
+    if (aim !== null) {
+      const ax = playerX + aim.x;
+      const ay = playerY + aim.y;
+      if (this.isPlaceableAt(ax, ay)) {
+        x = ax;
+        y = ay;
+      }
+    }
 
-    if (!this.map.inBounds(x, y)) return false;
-    if (this.map.isBlockedAt(x, y)) return false; // mur / bloc destructible
-    if (this.isTileOccupied(x, y)) return false; // bombe, ennemi ou item
+    // Fallback : la case du joueur (le joueur ne peut pas être sur une tuile
+    // bloquée ou occupée — ce refus est défensif).
+    if (!this.isPlaceableAt(x, y)) return false;
 
     this.bombs.add(new Bomb(x, y));
     return true;
+  }
+
+  /** La bombe peut-elle être posée sur cette tuile : pas de mur / bloc, pas d'occupation ? */
+  private isPlaceableAt(x: number, y: number): boolean {
+    if (this.map.isBlockedAt(x, y)) return false; // hors limites, mur ou bloc destructible
+    return !this.isTileOccupied(x, y); // bombe, ennemi ou item
   }
 
   /** Y a-t-il une bombe posée sur cette tuile ? */
