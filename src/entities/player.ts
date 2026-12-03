@@ -11,7 +11,8 @@ import { PLAYER_SPEED } from '../game/config';
 const PROGRESS_EPSILON = 1e-6;
 
 /**
- * Fournit la liste des tuiles bloquées par des entités (bombes, ennemis, items).
+ * Fournit la liste des tuiles bloquées par des entités (bombes, ennemis — les
+ * items au sol ne bloquent PAS le déplacement, BM-06).
  * Gardée hors de MapSystem pour que la carte reste pure : les entités s'ajoutent
  * sans toucher à la logique de grille.
  */
