@@ -27,6 +27,8 @@ export function buildLevel(data: LevelData): THREE.Group {
     for (let x = 0; x < data.width; x++) {
       const type = data.tiles[y][x];
       if (type === 'EMPTY') continue;
+      // La porte est rendue par `DoorView` (BM-11) : elle s'anime à l'ouverture.
+      if (type === 'DOOR') continue;
 
       const mesh = createTileMesh(type);
       mesh.position.copy(tileWorldPosition(x, y, data.width, data.height));

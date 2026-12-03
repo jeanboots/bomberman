@@ -67,7 +67,10 @@ jobs:
           if git ls-remote --exit-code --heads "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" gh-pages >/dev/null 2>&1; then
             git clone --depth 1 --branch gh-pages "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" site
           else
-            mkdir site && (cd site && git init -q -b gh-pages)
+            # Première fois : la branche gh-pages n'existe pas encore → on crée un repo
+            # vide avec le remote origin pointant vers la repo (sinon `git push origin` échoue).
+            mkdir site && (cd site && git init -q -b gh-pages \
+              && git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git")
           fi
           cd site
 

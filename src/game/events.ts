@@ -1,3 +1,6 @@
+import type { TileType } from '../levels/level';
+import type { ItemType } from '../entities/item';
+
 /**
  * Bus d'événements du jeu (TS pur, sans Three.js) — découple la logique des
  * réactions (UI, rendu, autres systèmes). Les payloads sont typés par
@@ -8,8 +11,12 @@ export interface GameEventMap {
   'bomb:exploded': { x: number; y: number };
   /** Une explosion démarre en (x, y) ; sa zone de dégâts est dans `ExplosionSystem.activeExplosions`. */
   'explosion:start': { x: number; y: number };
-  /** Un bloc DESTRUCTIBLE vient d'être détruit par une explosion. */
-  'tile:destroyed': { x: number; y: number };
+  /** Un bloc vient d'être détruit par une explosion (`type` = DESTRUCTIBLE ou KEY_BLOCK). */
+  'tile:destroyed': { x: number; y: number; type: TileType };
+  /** La clé du niveau est ramassée : la porte de sortie s'ouvre (`DoorSystem`, BM-11). */
+  'key:picked': { x: number; y: number };
+  /** Le joueur a ramassé un item au sol (BM-07) — hook pour le HUD / l'audio. */
+  'item:picked': { x: number; y: number; type: ItemType };
   /** Un ennemi a été tué par une explosion (`x, y` = tuile de sa mort) — le score sera branché dessus. */
   'enemy:killed': { x: number; y: number };
 }

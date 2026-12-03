@@ -2,7 +2,22 @@ import { Entity } from './entity';
 import type { GridPosition } from './entity';
 import type { MapSystem } from '../systems/map';
 import type { Direction } from '../game/input';
-import { PLAYER_SPEED } from '../game/config';
+import { BOMB_RANGE, INITIAL_MAX_BOMBS, PLAYER_SPEED, SPEED_BOOST_DURATION, SPEED_BOOST_FACTOR } from '../game/config';
+
+/** Statistiques du joueur modifiées par les power-ups (BM-07). */
+export interface PlayerStats {
+  /** Nombre de bombes actives autorisées. */
+  maxBombs: number;
+  /** Portée d'une explosion : tuiles parcourues par direction. */
+  range: number;
+  /** Vitesse actuelle en tuiles/seconde (boostée temporairement par SPEED). */
+  speed: number;
+}
+
+/** Statistiques de départ — restaurées à chaque nouveau niveau (règle originale). */
+export function createInitialStats(): PlayerStats {
+  return { maxBombs: INITIAL_MAX_BOMBS, range: BOMB_RANGE, speed: PLAYER_SPEED };
+}
 
 /**
  * Marge d'arrivée sur la tuile cible : une accumulation de `dt` en flottant peut
@@ -11,7 +26,8 @@ import { PLAYER_SPEED } from '../game/config';
 const PROGRESS_EPSILON = 1e-6;
 
 /**
- * Fournit la liste des tuiles bloquées par des entités (bombes, ennemis, items).
+ * Fournit la liste des tuiles bloquées par des entités (bombes, ennemis — les
+ * items au sol ne bloquent PAS le déplacement, BM-06).
  * Gardée hors de MapSystem pour que la carte reste pure : les entités s'ajoutent
  * sans toucher à la logique de grille.
  */
@@ -36,8 +52,12 @@ export class Player extends Entity {
   private progress = 0;
   /** `true` pendant la traversée d'une tuile. */
   private moving = false;
-  /** Dernière direction regardée (dernière touche pressée), pour le placement de bombe. */
+  /** Dernière direction regardée (dernière touche pressée). */
   private currentFacing: Direction | null = null;
+  /** Statistiques modifiables par les power-ups (BM-07) : source de vérité des effets. */
+  stats: PlayerStats;
+  /** Temps restant du boost SPEED en secondes (`0` = pas de boost actif). */
+  private speedBoostRemaining = 0;
 
   constructor(
     spawnX: number,
@@ -50,6 +70,22 @@ export class Player extends Entity {
     this.fromY = spawnY;
     this.toX = spawnX;
     this.toY = spawnY;
+    this.stats = createInitialStats();
+  }
+
+  /**
+   * Applique le power-up SPEED : vitesse x`SPEED_BOOST_FACTOR` pendant
+   * `SPEED_BOOST_DURATION` secondes (un second ramassage renouvelle la durée).
+   */
+  applySpeedBoost(): void {
+    this.stats.speed = PLAYER_SPEED * SPEED_BOOST_FACTOR;
+    this.speedBoostRemaining = SPEED_BOOST_DURATION;
+  }
+
+  /** Restaure les stats de départ — à appeler au chargement d'un nouveau niveau. */
+  resetStats(): void {
+    this.stats = createInitialStats();
+    this.speedBoostRemaining = 0;
   }
 
   /** Dernière direction regardée, ou `null` si le joueur n'a jamais bougé. */
@@ -73,6 +109,16 @@ export class Player extends Entity {
    * déplacement en cours se termine simplement.
    */
   update(dt: number, direction: Direction | null = null): void {
+    // Le boost SPEED expire après `SPEED_BOOST_DURATION` : la vitesse revient
+    // alors à la valeur de base (BM-07).
+    if (this.speedBoostRemaining > 0) {
+      this.speedBoostRemaining -= dt;
+      if (this.speedBoostRemaining <= 0) {
+        this.speedBoostRemaining = 0;
+        this.stats.speed = PLAYER_SPEED;
+      }
+    }
+
     // La direction regardée est mise à jour même si le déplacement est bloqué :
     // le joueur « regarde » la dernière touche pressée (sert au placement de bombe).
     if (direction !== null) this.currentFacing = direction;
@@ -97,7 +143,7 @@ export class Player extends Entity {
     // tuile cible ; le pas suivant démarre dès la frame suivante si la touche
     // est toujours maintenue (déplacement continu, sans temps mort).
     if (this.moving) {
-      this.progress += dt * PLAYER_SPEED;
+      this.progress += dt * this.stats.speed;
       if (this.progress >= 1 - PROGRESS_EPSILON) {
         this.fromX = this.toX;
         this.fromY = this.toY;
@@ -109,5 +155,22 @@ export class Player extends Entity {
     // Position interpolée entre les centres des deux tuiles.
     this.position.x = this.fromX + (this.toX - this.fromX) * this.progress;
     this.position.y = this.fromY + (this.toY - this.fromY) * this.progress;
+  }
+
+  /**
+   * Interrompt le déplacement en cours et pose le joueur sur sa tuile cible.
+   * Sert au démarrage de la visée de bombe (BM-19) : pendant le maintien
+   * d'Espace le joueur est gelé, il doit donc être sur une tuile stable pour
+   * que le placement soit non ambigu.
+   */
+  settle(): void {
+    if (!this.moving) return;
+    this.fromX = this.toX;
+    this.fromY = this.toY;
+    this.progress = 0;
+    this.moving = false;
+    // `position` est normalement recalculée dans `update`, qui est sauté pendant la visée.
+    this.position.x = this.toX;
+    this.position.y = this.toY;
   }
 }
