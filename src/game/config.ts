@@ -11,6 +11,9 @@ export const MAX_DELTA_TIME = 0.1;
 /** Vitesse du joueur en tuiles par seconde (~4 tiles/s, comme l'original). */
 export const PLAYER_SPEED = 4;
 
+/** Vitesse des ennemis en tuiles par seconde (~2.5 tiles/s, plus lent que le joueur). */
+export const ENEMY_SPEED = 2.5;
+
 /** Tuile de départ du joueur : coin bas-gauche, comme dans le Bomberman original. */
 export const PLAYER_SPAWN_X = 1;
 export const PLAYER_SPAWN_Y = GRID_HEIGHT - 2;

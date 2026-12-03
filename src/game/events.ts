@@ -17,6 +17,8 @@ export interface GameEventMap {
   'key:picked': { x: number; y: number };
   /** Le joueur a ramassé un item au sol (BM-07) — hook pour le HUD / l'audio. */
   'item:picked': { x: number; y: number; type: ItemType };
+  /** Un ennemi a été tué par une explosion (`x, y` = tuile de sa mort) — le score sera branché dessus. */
+  'enemy:killed': { x: number; y: number };
 }
 
 type Listener<T> = (payload: T) => void;

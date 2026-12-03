@@ -14,10 +14,12 @@ import { DoorView } from './render/door';
 import { MapSystem, parseLevel } from './systems/map';
 import { BombSystem } from './systems/bombs';
 import { ExplosionSystem } from './systems/explosion';
+import { EnemySystem } from './systems/enemies';
 import { ItemSystem } from './systems/items';
 import { DoorSystem } from './systems/door';
 import { PickupSystem } from './systems/pickup';
 import { Hud } from './ui/hud';
+import { EnemyView } from './render/enemy';
 import level1Data from './levels/level1.json';
 
 function main(): void {
@@ -37,6 +39,9 @@ function main(): void {
   const bombs = new BombSystem(map);
   // Explosions (BM-05) : portée + réactions en chaîne, branchées sur `bomb:exploded`.
   const explosions = new ExplosionSystem(map, bombs);
+  // Ennemis (BM-08) : patrouille + mort par explosion. Leur tuile ancrée est
+  // déclarée à BombSystem : elle bloque le joueur et le placement de bombes.
+  const enemies = new EnemySystem(levelData, map, bombs, explosions);
   // Items au sol (BM-06) : drop des blocs détruits — power-up aléatoire (25%)
   // sur un DESTRUCTIBLE, clé TOUJOURS sur un KEY_BLOCK. Branché sur `tile:destroyed`.
   const items = new ItemSystem();
@@ -52,6 +57,7 @@ function main(): void {
   const playerMesh = createPlayerMesh();
   const bombView = new BombView(levelData.width, levelData.height);
   const explosionView = new ExplosionView(levelData.width, levelData.height);
+  const enemyView = new EnemyView(levelData.width, levelData.height);
   const itemView = new ItemView(levelData.width, levelData.height);
   const doorView = new DoorView(levelData.width, levelData.height, door.doorPos);
 
@@ -70,6 +76,7 @@ function main(): void {
   renderer.addObject(playerMesh);
   renderer.addObject(bombView.group);
   renderer.addObject(explosionView.group);
+  renderer.addObject(enemyView.group);
   renderer.addObject(itemView.group);
   renderer.addObject(doorView.group);
   const hud = new Hud(document.body);
@@ -98,6 +105,8 @@ function main(): void {
       // et durée de vie des explosions actives.
       bombs.update(dt);
       explosions.update(dt);
+      // Ennemis (BM-08) : mort par explosion, puis patrouille.
+      enemies.update(dt);
       // Clé + porte (BM-11) : ramassage de la clé, animation d'ouverture.
       // AVANT `pickups.update` : les deux systèmes consomment les items de la
       // tuile du joueur — la clé doit partir à DoorSystem (qui ouvre la porte),
@@ -114,6 +123,7 @@ function main(): void {
       playerMesh.position.set(pos.x, PLAYER_MESH_HEIGHT / 2, pos.z);
       bombView.sync(bombs.activeBombs);
       explosionView.sync(explosions.activeExplosions);
+      enemyView.sync(enemies.activeEnemies);
       itemView.sync(items.activeItems);
       doorView.sync({ hasKey: door.hasKey, doorOpen: door.doorOpen, openProgress: door.openProgress });
       renderer.render();
