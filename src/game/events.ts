@@ -1,3 +1,5 @@
+import type { TileType } from '../levels/level';
+
 /**
  * Bus d'événements du jeu (TS pur, sans Three.js) — découple la logique des
  * réactions (UI, rendu, autres systèmes). Les payloads sont typés par
@@ -8,8 +10,8 @@ export interface GameEventMap {
   'bomb:exploded': { x: number; y: number };
   /** Une explosion démarre en (x, y) ; sa zone de dégâts est dans `ExplosionSystem.activeExplosions`. */
   'explosion:start': { x: number; y: number };
-  /** Un bloc DESTRUCTIBLE vient d'être détruit par une explosion. */
-  'tile:destroyed': { x: number; y: number };
+  /** Un bloc vient d'être détruit par une explosion (`type` = DESTRUCTIBLE ou KEY_BLOCK). */
+  'tile:destroyed': { x: number; y: number; type: TileType };
 }
 
 type Listener<T> = (payload: T) => void;

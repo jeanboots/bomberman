@@ -61,11 +61,13 @@ export class MapSystem {
     return this.grid[y][x] !== 'EMPTY';
   }
 
+  /** Bloc destructible par une explosion : brique DESTRUCTIBLE ou bloc KEY_BLOCK. */
   isDestructibleAt(x: number, y: number): boolean {
-    return this.tileAt(x, y) === 'DESTRUCTIBLE';
+    const tile = this.tileAt(x, y);
+    return tile === 'DESTRUCTIBLE' || tile === 'KEY_BLOCK';
   }
 
-  /** Détruit un bloc destructible → EMPTY (appelé par le système d'explosions). */
+  /** Détruit un bloc destructible (DESTRUCTIBLE ou KEY_BLOCK) → EMPTY. */
   destroyAt(x: number, y: number): boolean {
     if (!this.isDestructibleAt(x, y)) return false;
     this.grid[y][x] = 'EMPTY';
