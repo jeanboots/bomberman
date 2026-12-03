@@ -5,11 +5,15 @@ import { PLAYER_SPAWN_X, PLAYER_SPAWN_Y } from './game/config';
 import { bus } from './game/events';
 import { Player } from './entities/player';
 import { GameRenderer } from './render/renderer';
-import { buildLevel, tileWorldPosition } from './render/level';
+import { buildLevel, removeTileMesh, tileWorldPosition } from './render/level';
 import { createPlayerMesh, PLAYER_MESH_HEIGHT } from './render/player';
 import { BombView } from './render/bomb';
+import { ExplosionView } from './render/explosion';
+import { ItemView } from './render/item';
 import { MapSystem, parseLevel } from './systems/map';
 import { BombSystem } from './systems/bombs';
+import { ExplosionSystem } from './systems/explosion';
+import { ItemSystem } from './systems/items';
 import { Hud } from './ui/hud';
 import level1Data from './levels/level1.json';
 
@@ -28,14 +32,25 @@ function main(): void {
   // Bombes (BM-04, BM-19) : maintenir Espace pour viser, relâcher pour poser.
   // La bombe occupe son tile : elle bloque le déplacement du joueur.
   const bombs = new BombSystem(map);
+  // Explosions (BM-05) : portée + réactions en chaîne, branchées sur `bomb:exploded`.
+  const explosions = new ExplosionSystem(map, bombs);
+  // Items au sol (BM-06) : drop des blocs détruits — power-up aléatoire (25%)
+  // sur un DESTRUCTIBLE, clé TOUJOURS sur un KEY_BLOCK. Branché sur `tile:destroyed`.
+  const items = new ItemSystem();
   const player = new Player(PLAYER_SPAWN_X, PLAYER_SPAWN_Y, map, (x, y) => bombs.isTileOccupied(x, y));
   const input = new KeyboardInput(window);
   const playerMesh = createPlayerMesh();
   const bombView = new BombView(levelData.width, levelData.height);
+  const explosionView = new ExplosionView(levelData.width, levelData.height);
+  const itemView = new ItemView(levelData.width, levelData.height);
 
-  // Hook BM-05 : le système d'explosions s'y branchera pour calculer la portée.
+  // Détonation → calcul de la portée et des réactions en chaîne (BM-05).
   bus.on('bomb:exploded', ({ x, y }) => {
-    console.info(`[bombs] détonation en (${x}, ${y}) — portée à implémenter (BM-05)`);
+    explosions.explode(x, y);
+  });
+  // Un bloc DESTRUCTIBLE détruit par une explosion disparaît du niveau 3D.
+  bus.on('tile:destroyed', ({ x, y }) => {
+    removeTileMesh(levelGroup, x, y);
   });
 
   // Rendu (Three.js) + interface (DOM)
@@ -43,6 +58,8 @@ function main(): void {
   renderer.addObject(levelGroup);
   renderer.addObject(playerMesh);
   renderer.addObject(bombView.group);
+  renderer.addObject(explosionView.group);
+  renderer.addObject(itemView.group);
   const hud = new Hud(document.body);
 
   window.addEventListener('resize', () => {
@@ -65,7 +82,10 @@ function main(): void {
       // Pendant le maintien d'Espace, le déplacement est gelé : les touches de
       // direction ne servent qu'à viser.
       if (!input.isAiming) player.update(dt, input.direction);
+      // Détonations → explosions.explode via le bus ; puis réactions en chaîne
+      // et durée de vie des explosions actives.
       bombs.update(dt);
+      explosions.update(dt);
     },
     render: () => {
       hud.update(state);
@@ -73,6 +93,8 @@ function main(): void {
       const pos = tileWorldPosition(player.x, player.y, levelData.width, levelData.height);
       playerMesh.position.set(pos.x, PLAYER_MESH_HEIGHT / 2, pos.z);
       bombView.sync(bombs.activeBombs);
+      explosionView.sync(explosions.activeExplosions);
+      itemView.sync(items.activeItems);
       renderer.render();
     },
   });

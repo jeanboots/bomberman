@@ -12,8 +12,8 @@ function tileKey(x: number, y: number): string {
  * Système de bombes — logique pure TypeScript (testable, sans Three.js).
  * Gère le placement (limite de bombes actives + tuile libre), la temporisation
  * et la détonation : à l'expiration, retire la bombe et émet `bomb:exploded`
- * sur le bus. Le système d'explosions (BM-05) s'y branchera pour calculer la
- * portée.
+ * sur le bus, que `ExplosionSystem` (BM-05) consomme pour calculer la portée
+ * et les réactions en chaîne.
  */
 export class BombSystem {
   private readonly bombs = new Set<Bomb>();
@@ -75,6 +75,29 @@ export class BombSystem {
   private isPlaceableAt(x: number, y: number): boolean {
     if (this.map.isBlockedAt(x, y)) return false; // hors limites, mur ou bloc destructible
     return !this.isTileOccupied(x, y); // bombe, ennemi ou item
+  }
+
+  /** Y a-t-il une bombe posée sur cette tuile ? */
+  hasBombAt(x: number, y: number): boolean {
+    for (const bomb of this.bombs) {
+      if (bomb.x === x && bomb.y === y) return true;
+    }
+    return false;
+  }
+
+  /**
+   * Retire la bombe posée sur cette tuile sans la faire détoner — ex. une bombe
+   * touchée par une explosion, dont la détonation en chaîne est gérée par
+   * `ExplosionSystem`. Retourne la bombe retirée, ou `null` s'il n'y en a pas.
+   */
+  removeBomb(x: number, y: number): Bomb | null {
+    for (const bomb of this.bombs) {
+      if (bomb.x === x && bomb.y === y) {
+        this.bombs.delete(bomb);
+        return bomb;
+      }
+    }
+    return null;
   }
 
   /** La tuile est-elle occupée par une bombe ou un autre système (ennemi, item) ? */
