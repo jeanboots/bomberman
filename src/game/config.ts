@@ -14,3 +14,9 @@ export const PLAYER_SPEED = 4;
 /** Tuile de départ du joueur : coin bas-gauche, comme dans le Bomberman original. */
 export const PLAYER_SPAWN_X = 1;
 export const PLAYER_SPAWN_Y = GRID_HEIGHT - 2;
+
+/** Délai de détonation d'une bombe (secondes). */
+export const BOMB_FUSE = 2;
+
+/** Nombre de bombes actives autorisées au départ (le power-up « +1 » viendra à BM-07). */
+export const INITIAL_MAX_BOMBS = 1;

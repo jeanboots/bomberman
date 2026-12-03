@@ -11,6 +11,13 @@ import { PLAYER_SPEED } from '../game/config';
 const PROGRESS_EPSILON = 1e-6;
 
 /**
+ * Fournit la liste des tuiles bloquées par des entités (bombes, ennemis, items).
+ * Gardée hors de MapSystem pour que la carte reste pure : les entités s'ajoutent
+ * sans toucher à la logique de grille.
+ */
+export type EntityBlockedProvider = (x: number, y: number) => boolean;
+
+/**
  * Joueur : déplacement en grille avec interpolation entre les centres de tuiles.
  *
  * Le joueur est soit immobile sur une tuile, soit en train de traverser la case
@@ -29,13 +36,25 @@ export class Player extends Entity {
   private progress = 0;
   /** `true` pendant la traversée d'une tuile. */
   private moving = false;
+  /** Dernière direction regardée (dernière touche pressée), pour le placement de bombe. */
+  private currentFacing: Direction | null = null;
 
-  constructor(spawnX: number, spawnY: number, private readonly map: MapSystem) {
+  constructor(
+    spawnX: number,
+    spawnY: number,
+    private readonly map: MapSystem,
+    private readonly entityBlocked: EntityBlockedProvider | null = null,
+  ) {
     super({ x: spawnX, y: spawnY });
     this.fromX = spawnX;
     this.fromY = spawnY;
     this.toX = spawnX;
     this.toY = spawnY;
+  }
+
+  /** Dernière direction regardée, ou `null` si le joueur n'a jamais bougé. */
+  get facing(): Direction | null {
+    return this.currentFacing;
   }
 
   /** Tuile de la grille où se trouve le joueur (coordonnées entières). */
@@ -54,12 +73,17 @@ export class Player extends Entity {
    * déplacement en cours se termine simplement.
    */
   update(dt: number, direction: Direction | null = null): void {
+    // La direction regardée est mise à jour même si le déplacement est bloqué :
+    // le joueur « regarde » la dernière touche pressée (sert au placement de bombe).
+    if (direction !== null) this.currentFacing = direction;
+
     // Au repos : lancer un nouveau déplacement si la case visée est libre
-    // (hors limites, INDESTRUCTIBLE ou DESTRUCTIBLE → bloqué).
+    // (hors limites, INDESTRUCTIBLE ou DESTRUCTIBLE → bloqué par la carte ;
+    // bombe ou autre entité posée dessus → bloqué par `entityBlocked`).
     if (!this.moving && direction !== null) {
       const nextX = this.toX + direction.x;
       const nextY = this.toY + direction.y;
-      if (!this.map.isBlockedAt(nextX, nextY)) {
+      if (!this.map.isBlockedAt(nextX, nextY) && !this.entityBlocked?.(nextX, nextY)) {
         this.fromX = this.toX;
         this.fromY = this.toY;
         this.toX = nextX;

@@ -1,0 +1,95 @@
+import { Bomb } from '../entities/bomb';
+import { bus } from '../game/events';
+import { INITIAL_MAX_BOMBS } from '../game/config';
+import type { Direction } from '../game/input';
+import type { MapSystem } from './map';
+
+function tileKey(x: number, y: number): string {
+  return `${x},${y}`;
+}
+
+/**
+ * Système de bombes — logique pure TypeScript (testable, sans Three.js).
+ * Gère le placement (limite de bombes actives + tuile libre), la temporisation
+ * et la détonation : à l'expiration, retire la bombe et émet `bomb:exploded`
+ * sur le bus. Le système d'explosions (BM-05) s'y branchera pour calculer la
+ * portée.
+ */
+export class BombSystem {
+  private readonly bombs = new Set<Bomb>();
+  /**
+   * Tuiles occupées par d'autres systèmes (ennemis, items au sol) — les bombes
+   * ne peuvent pas y être posées. BM-08/BM-10 brancheront leurs entités ici.
+   */
+  private readonly occupiedTiles = new Set<string>();
+  private maxBombs = INITIAL_MAX_BOMBS;
+
+  constructor(private readonly map: MapSystem) {}
+
+  /** Bombes actives (copie lecture seule, pour le rendu). */
+  get activeBombs(): readonly Bomb[] {
+    return [...this.bombs];
+  }
+
+  /** Nombre de bombes actuellement posées. */
+  get bombCount(): number {
+    return this.bombs.size;
+  }
+
+  /** Limite de bombes actives (le power-up « +1 » viendra à BM-07). */
+  setMaxBombs(n: number): void {
+    this.maxBombs = Math.max(0, n);
+  }
+
+  /**
+   * Pose une bombe sur la tuile devant le joueur (`facing` : direction regardée).
+   * Retourne `false` si refusée : aucune direction, limite de bombes actives
+   * atteinte, ou tuile cible occupée (mur / bloc, bombe, ennemi, item).
+   */
+  placeBomb(playerX: number, playerY: number, facing: Direction | null): boolean {
+    if (facing === null) return false;
+    if (this.bombs.size >= this.maxBombs) return false;
+
+    const x = playerX + facing.x;
+    const y = playerY + facing.y;
+
+    if (!this.map.inBounds(x, y)) return false;
+    if (this.map.isBlockedAt(x, y)) return false; // mur / bloc destructible
+    if (this.isTileOccupied(x, y)) return false; // bombe, ennemi ou item
+
+    this.bombs.add(new Bomb(x, y));
+    return true;
+  }
+
+  /** La tuile est-elle occupée par une bombe ou un autre système (ennemi, item) ? */
+  isTileOccupied(x: number, y: number): boolean {
+    if (this.occupiedTiles.has(tileKey(x, y))) return true;
+    for (const bomb of this.bombs) {
+      if (bomb.x === x && bomb.y === y) return true;
+    }
+    return false;
+  }
+
+  /** Déclare une tuile occupée par un autre système — on ne peut pas y poser de bombe. */
+  registerOccupiedTile(x: number, y: number): void {
+    this.occupiedTiles.add(tileKey(x, y));
+  }
+
+  unregisterOccupiedTile(x: number, y: number): void {
+    this.occupiedTiles.delete(tileKey(x, y));
+  }
+
+  /**
+   * Avance le décompte des bombes ; celles qui arrivent à échéance sont retirées
+   * et émettent `bomb:exploded` (hook BM-05).
+   */
+  update(dt: number): void {
+    for (const bomb of [...this.bombs]) {
+      bomb.update(dt);
+      if (bomb.isReadyToExplode) {
+        this.bombs.delete(bomb);
+        bus.emit('bomb:exploded', { x: bomb.x, y: bomb.y });
+      }
+    }
+  }
+}
