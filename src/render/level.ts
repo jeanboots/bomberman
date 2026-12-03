@@ -22,7 +22,25 @@ export function tileWorldPosition(x: number, y: number, width: number, height: n
  */
 export function buildLevel(data: LevelData): THREE.Group {
   const group = new THREE.Group();
+  populateLevel(group, data);
+  return group;
+}
 
+/**
+ * Reconstruit tout le contenu d'un groupe de niveau existant (chargement du
+ * niveau suivant, BM-12) : retire les meshes précédents et libère leurs
+ * ressources avant de poser ceux du nouveau niveau.
+ */
+export function rebuildLevel(group: THREE.Group, data: LevelData): void {
+  for (const child of [...group.children]) {
+    group.remove(child);
+    disposeTileMesh(child as THREE.Mesh);
+  }
+  populateLevel(group, data);
+}
+
+/** Pose un mesh par tuile (sauf EMPTY et DOOR, rendue par `DoorView`). */
+function populateLevel(group: THREE.Group, data: LevelData): void {
   for (let y = 0; y < data.height; y++) {
     for (let x = 0; x < data.width; x++) {
       const type = data.tiles[y][x];
@@ -40,8 +58,13 @@ export function buildLevel(data: LevelData): THREE.Group {
       group.add(mesh);
     }
   }
+}
 
-  return group;
+/** Libère la géométrie et le(s) matériau(x) d'un mesh de tuile. */
+function disposeTileMesh(mesh: THREE.Mesh): void {
+  mesh.geometry.dispose();
+  const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+  for (const material of materials) material.dispose();
 }
 
 /**
@@ -52,10 +75,7 @@ export function removeTileMesh(group: THREE.Group, x: number, y: number): void {
   for (const child of group.children) {
     if (child.userData.x !== x || child.userData.y !== y) continue;
     group.remove(child);
-    const mesh = child as THREE.Mesh;
-    mesh.geometry.dispose();
-    const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-    for (const material of materials) material.dispose();
+    disposeTileMesh(child as THREE.Mesh);
     return;
   }
 }

@@ -173,4 +173,19 @@ export class Player extends Entity {
     this.position.x = this.toX;
     this.position.y = this.toY;
   }
+
+  /**
+   * Repose le joueur immobile sur la tuile (x, y) — chargement d'un nouveau
+   * niveau (BM-12). Les stats sont gérées séparément par `PickupSystem.reset`.
+   */
+  respawn(x: number, y: number): void {
+    this.fromX = x;
+    this.fromY = y;
+    this.toX = x;
+    this.toY = y;
+    this.progress = 0;
+    this.moving = false;
+    this.position.x = x;
+    this.position.y = y;
+  }
 }

@@ -25,7 +25,7 @@ export class DoorSystem {
 
   private openElapsed = 0;
   /** Tuile de la porte (statique dans le niveau), ou `null` s'il n'y en a pas. */
-  readonly doorPos: GridPosition | null;
+  doorPos: GridPosition | null;
 
   constructor(
     private readonly map: MapSystem,
@@ -37,6 +37,17 @@ export class DoorSystem {
     private readonly playerTilePos: () => GridPosition,
   ) {
     this.doorPos = findDoorTile(map);
+  }
+
+  /**
+   * Réinitialise clé + porte pour un nouveau niveau (BM-12) : la tuile DOOR du
+   * niveau courant est reperée via `MapSystem` (déjà rechargé).
+   */
+  reset(): void {
+    this.hasKey = false;
+    this.doorOpen = false;
+    this.openElapsed = 0;
+    this.doorPos = findDoorTile(this.map);
   }
 
   /** Avancement de l'animation d'ouverture, de 0 à 1 (pour le rendu). */

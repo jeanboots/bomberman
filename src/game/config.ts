@@ -41,3 +41,9 @@ export const CHAIN_EXPLOSION_DELAY = 0.3;
 
 /** Durée de l'animation d'ouverture de la porte, en secondes (BM-11). */
 export const DOOR_OPEN_DURATION = 1;
+
+/**
+ * Durée d'une phase de fondu de transition (sortie OU entrée), en secondes (BM-12) :
+ * la transition complète entre deux niveaux dure 2 × 0.25 = 0.5 s.
+ */
+export const LEVEL_FADE_DURATION = 0.25;

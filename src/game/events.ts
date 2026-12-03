@@ -1,4 +1,4 @@
-import type { TileType } from '../levels/level';
+import type { LevelData, TileType } from '../levels/level';
 import type { ItemType } from '../entities/item';
 
 /**
@@ -17,6 +17,18 @@ export interface GameEventMap {
   'key:picked': { x: number; y: number };
   /** Le joueur a ramassé un item au sol (BM-07) — hook pour le HUD / l'audio. */
   'item:picked': { x: number; y: number; type: ItemType };
+  /**
+   * Un nouveau niveau doit être chargé (`LevelManager`, BM-12) : émis quand le
+   * fondu de sortie est terminé, avant le fondu d'entrée. Le monde est gelé
+   * pendant toute la transition.
+   */
+  'level:change': { index: number; level: LevelData };
+  /**
+   * Le joueur a traversé la porte du dernier niveau (BM-12) — hook BM-13 pour
+   * l'écran de victoire. Émis quand le fondu de sortie est terminé ; le monde
+   * reste gelé sur écran noir.
+   */
+  'game:victory': { level: number };
   /** Un ennemi a été tué par une explosion (`x, y` = tuile de sa mort) — le score sera branché dessus. */
   'enemy:killed': { x: number; y: number };
 }

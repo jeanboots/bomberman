@@ -49,6 +49,11 @@ export class ItemSystem {
     return [...this.items];
   }
 
+  /** Retire tous les items au sol (chargement d'un nouveau niveau, BM-12). */
+  clear(): void {
+    this.items.clear();
+  }
+
   /** L'item posé sur la tuile (x, y), ou `null` s'il n'y en a pas. */
   itemAt(x: number, y: number): Item | null {
     for (const item of this.items) {
