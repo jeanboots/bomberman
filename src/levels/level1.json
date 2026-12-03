@@ -15,6 +15,6 @@
   ],
   "enemies": [
     { "type": "PATROL", "x": 5, "y": 1 },
-    { "type": "PATROL", "x": 9, "y": 3 }
+    { "type": "PATROL", "x": 9, "y": 4 }
   ]
 }

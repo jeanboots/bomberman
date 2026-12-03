@@ -41,7 +41,7 @@ export function parseLevel(raw: {
     });
   });
 
-  // Spawns d'ennemis (BM-12) : le JSON peut omettre `enemies` (niveau sans ennemi).
+  // Spawns d'ennemis : le JSON peut omettre `enemies` (niveau sans ennemi).
   const enemies = (raw.enemies ?? []).map((spawn, i) => {
     if (!ENEMY_TYPES.includes(spawn.type as EnemyType)) {
       throw new Error(`Niveau invalide : type d'ennemi inconnu « ${spawn.type} » (spawn ${i})`);

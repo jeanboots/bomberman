@@ -14,11 +14,13 @@ import { DoorView } from './render/door';
 import { MapSystem, parseLevel } from './systems/map';
 import { BombSystem } from './systems/bombs';
 import { ExplosionSystem } from './systems/explosion';
+import { EnemySystem } from './systems/enemies';
 import { ItemSystem } from './systems/items';
 import { DoorSystem } from './systems/door';
 import { PickupSystem } from './systems/pickup';
 import { LevelManager } from './systems/levelManager';
 import { Hud } from './ui/hud';
+import { EnemyView } from './render/enemy';
 import { FadeOverlay } from './ui/fade';
 import level1Data from './levels/level1.json';
 import level2Data from './levels/level2.json';
@@ -32,8 +34,8 @@ function main(): void {
   const state = createInitialState();
 
   // Progression de niveaux (BM-12) : les 3 niveaux, difficulté croissante.
-  // Les spawns d'ennemis sont déclarés dans le JSON ; leur instanciation et
-  // l'IA arrivent avec BM-08 (Patrol) et BM-10 (Chaser).
+  // Les spawns d'ennemis sont déclarés dans le JSON ; l'IA Patrol est implémentée
+  // (BM-08), le Chaser arrive avec BM-10.
   const levels = [parseLevel(level1Data), parseLevel(level2Data), parseLevel(level3Data)];
   const levelManager = new LevelManager(levels);
   let levelData = levelManager.current;
@@ -47,6 +49,10 @@ function main(): void {
   const bombs = new BombSystem(map);
   // Explosions (BM-05) : portée + réactions en chaîne, branchées sur `bomb:exploded`.
   const explosions = new ExplosionSystem(map, bombs);
+  // Ennemis (BM-08) : patrouille + mort par explosion. Leur tuile ancrée est
+  // déclarée à BombSystem : elle bloque le joueur et le placement de bombes.
+  // Réinstancié sur `level:change` (BM-12) avec les spawns du nouveau niveau.
+  let enemies = new EnemySystem(levelData, map, bombs, explosions);
   // Items au sol (BM-06) : drop des blocs détruits — power-up aléatoire (25%)
   // sur un DESTRUCTIBLE, clé TOUJOURS sur un KEY_BLOCK. Branché sur `tile:destroyed`.
   const items = new ItemSystem();
@@ -67,10 +73,15 @@ function main(): void {
   renderer.addObject(playerMesh);
   const bombView = new BombView(levelData.width, levelData.height);
   const explosionView = new ExplosionView(levelData.width, levelData.height);
+  const enemyView = new EnemyView(levelData.width, levelData.height);
   const itemView = new ItemView(levelData.width, levelData.height);
   // La position de la porte peut changer d'un niveau à l'autre : `doorView` est
   // reconstruit sur `level:change` (BM-12).
   let doorView = new DoorView(levelData.width, levelData.height, door.doorPos);
+  renderer.addObject(bombView.group);
+  renderer.addObject(explosionView.group);
+  renderer.addObject(enemyView.group);
+  renderer.addObject(itemView.group);
   renderer.addObject(doorView.group);
   const hud = new Hud(document.body);
   hud.setLevel(levelManager.levelNumber, levelManager.levelCount);
@@ -93,6 +104,9 @@ function main(): void {
     // des bombes/explosions synchronisées.
     pickups.reset();
     player.respawn(PLAYER_SPAWN_X, PLAYER_SPAWN_Y);
+    // Ennemis (BM-08) : réinstanciés sur les spawns du nouveau niveau — les
+    // ancres de l'ancienne génération ont été effacées par `bombs.clear()`.
+    enemies = new EnemySystem(level, map, bombs, explosions);
     // La porte peut être ailleurs : on reconstruit sa vue sur la nouvelle tuile.
     doorView.dispose();
     renderer.scene.remove(doorView.group);
@@ -140,6 +154,8 @@ function main(): void {
       // et durée de vie des explosions actives.
       bombs.update(dt);
       explosions.update(dt);
+      // Ennemis (BM-08) : mort par explosion, puis patrouille.
+      enemies.update(dt);
       // Clé + porte (BM-11) : ramassage de la clé, animation d'ouverture.
       // AVANT `pickups.update` : les deux systèmes consomment les items de la
       // tuile du joueur — la clé doit partir à DoorSystem (qui ouvre la porte),
@@ -167,6 +183,7 @@ function main(): void {
       playerMesh.position.set(pos.x, PLAYER_MESH_HEIGHT / 2, pos.z);
       bombView.sync(bombs.activeBombs);
       explosionView.sync(explosions.activeExplosions);
+      enemyView.sync(enemies.activeEnemies);
       itemView.sync(items.activeItems);
       doorView.sync({ hasKey: door.hasKey, doorOpen: door.doorOpen, openProgress: door.openProgress });
       // Voile de fondu (BM-12) : noir pendant les transitions, invisible sinon.

@@ -29,6 +29,8 @@ export interface GameEventMap {
    * reste gelé sur écran noir.
    */
   'game:victory': { level: number };
+  /** Un ennemi a été tué par une explosion (`x, y` = tuile de sa mort) — le score sera branché dessus. */
+  'enemy:killed': { x: number; y: number };
 }
 
 type Listener<T> = (payload: T) => void;
