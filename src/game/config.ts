@@ -20,3 +20,12 @@ export const BOMB_FUSE = 2;
 
 /** Nombre de bombes actives autorisées au départ (le power-up « +1 » viendra à BM-07). */
 export const INITIAL_MAX_BOMBS = 1;
+
+/** Portée d'une explosion : tuiles parcourues par direction (2 au départ, le power-up viendra à BM-07). */
+export const BOMB_RANGE = 2;
+
+/** Durée de vie d'une explosion active (secondes) — zone de dégâts + rendu. */
+export const EXPLOSION_DURATION = 0.6;
+
+/** Délai avant qu'une bombe touchée par une explosion ne détonne à son tour (secondes). */
+export const CHAIN_EXPLOSION_DELAY = 0.3;
