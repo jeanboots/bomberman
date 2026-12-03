@@ -68,11 +68,18 @@ interface PendingChainExplosion {
 export class ExplosionSystem {
   private readonly explosions = new Set<Explosion>();
   private readonly pendingChains: PendingChainExplosion[] = [];
+  /** Portée courante (tuiles par direction) — augmentée par RANGE_PLUS (BM-07). */
+  private range = BOMB_RANGE;
 
   constructor(
     private readonly map: MapSystem,
     private readonly bombs: BombSystem,
   ) {}
+
+  /** Portée des explosions (tuiles par direction) — synchronisée par `PickupSystem` (BM-07). */
+  setRange(n: number): void {
+    this.range = Math.max(1, n);
+  }
 
   /** Explosions actives (copie lecture seule, pour le rendu). */
   get activeExplosions(): readonly Explosion[] {
@@ -102,7 +109,7 @@ export class ExplosionSystem {
     const tiles: ExplosionTile[] = [{ x, y, distance: 0 }];
 
     for (const direction of DIRECTIONS) {
-      for (let distance = 1; distance <= BOMB_RANGE; distance++) {
+      for (let distance = 1; distance <= this.range; distance++) {
         const tx = x + direction.x * distance;
         const ty = y + direction.y * distance;
         if (!this.map.inBounds(tx, ty)) break; // bord de la grille
