@@ -73,4 +73,11 @@ export class MapSystem {
     this.grid[y][x] = 'EMPTY';
     return true;
   }
+
+  /** Ouvre la porte de sortie : la tuile DOOR devient traversable (EMPTY). */
+  openDoorAt(x: number, y: number): boolean {
+    if (this.tileAt(x, y) !== 'DOOR') return false;
+    this.grid[y][x] = 'EMPTY';
+    return true;
+  }
 }

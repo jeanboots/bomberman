@@ -10,10 +10,12 @@ import { createPlayerMesh, PLAYER_MESH_HEIGHT } from './render/player';
 import { BombView } from './render/bomb';
 import { ExplosionView } from './render/explosion';
 import { ItemView } from './render/item';
+import { DoorView } from './render/door';
 import { MapSystem, parseLevel } from './systems/map';
 import { BombSystem } from './systems/bombs';
 import { ExplosionSystem } from './systems/explosion';
 import { ItemSystem } from './systems/items';
+import { DoorSystem } from './systems/door';
 import { PickupSystem } from './systems/pickup';
 import { Hud } from './ui/hud';
 import level1Data from './levels/level1.json';
@@ -39,6 +41,10 @@ function main(): void {
   // sur un DESTRUCTIBLE, clé TOUJOURS sur un KEY_BLOCK. Branché sur `tile:destroyed`.
   const items = new ItemSystem();
   const player = new Player(PLAYER_SPAWN_X, PLAYER_SPAWN_Y, map, (x, y) => bombs.isTileOccupied(x, y));
+  // Porte + clé (BM-11) : la clé du KEY_BLOCK ouvre la porte de sortie. La clé
+  // est ramassée quand le joueur passe dessus ; après l'animation d'ouverture
+  // (1s), la tuile DOOR devient traversable.
+  const door = new DoorSystem(map, items, () => player.tilePos);
   // Ramassage des power-ups (BM-07) : le joueur entrant dans une tuile avec un
   // item voit son effet appliqué aux stats ; `item:picked` est émis sur le bus.
   const pickups = new PickupSystem(player, items, bombs, explosions);
@@ -47,6 +53,7 @@ function main(): void {
   const bombView = new BombView(levelData.width, levelData.height);
   const explosionView = new ExplosionView(levelData.width, levelData.height);
   const itemView = new ItemView(levelData.width, levelData.height);
+  const doorView = new DoorView(levelData.width, levelData.height, door.doorPos);
 
   // Détonation → calcul de la portée et des réactions en chaîne (BM-05).
   bus.on('bomb:exploded', ({ x, y }) => {
@@ -64,6 +71,7 @@ function main(): void {
   renderer.addObject(bombView.group);
   renderer.addObject(explosionView.group);
   renderer.addObject(itemView.group);
+  renderer.addObject(doorView.group);
   const hud = new Hud(document.body);
 
   window.addEventListener('resize', () => {
@@ -90,6 +98,11 @@ function main(): void {
       // et durée de vie des explosions actives.
       bombs.update(dt);
       explosions.update(dt);
+      // Clé + porte (BM-11) : ramassage de la clé, animation d'ouverture.
+      // AVANT `pickups.update` : les deux systèmes consomment les items de la
+      // tuile du joueur — la clé doit partir à DoorSystem (qui ouvre la porte),
+      // sinon PickupSystem la ramasserait en premier sans effet sur la porte.
+      door.update(dt);
       // Ramassage (BM-07) : après les mises à jour du monde, le joueur ramasse
       // l'item éventuel de sa tuile (stats + `item:picked`).
       pickups.update(dt);
@@ -102,6 +115,7 @@ function main(): void {
       bombView.sync(bombs.activeBombs);
       explosionView.sync(explosions.activeExplosions);
       itemView.sync(items.activeItems);
+      doorView.sync({ hasKey: door.hasKey, doorOpen: door.doorOpen, openProgress: door.openProgress });
       renderer.render();
     },
   });
