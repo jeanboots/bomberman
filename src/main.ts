@@ -25,7 +25,7 @@ function main(): void {
   const map = new MapSystem(levelData);
   const levelGroup = buildLevel(levelData);
 
-  // Bombes (BM-04) : Espace pose une bombe sur la tuile devant le joueur.
+  // Bombes (BM-04, BM-19) : maintenir Espace pour viser, relâcher pour poser.
   // La bombe occupe son tile : elle bloque le déplacement du joueur.
   const bombs = new BombSystem(map);
   const player = new Player(PLAYER_SPAWN_X, PLAYER_SPAWN_Y, map, (x, y) => bombs.isTileOccupied(x, y));
@@ -52,12 +52,19 @@ function main(): void {
   const loop = new GameLoop({
     update: (dt) => {
       updateState(state, dt);
-      player.update(dt, input.direction);
-      // Espace : une bombe par appui, posée sur la tuile devant le joueur —
-      // quand il est immobile sur sa tuile et que la direction regardée est connue.
-      if (input.consumeBomb() && player.isSettled && player.facing !== null) {
-        bombs.placeBomb(player.tilePos.x, player.tilePos.y, player.facing);
+      // BM-19 : appui d'Espace = début de visée — le joueur se pose sur sa
+      // tuile pour que la cible du placement soit non ambiguë.
+      if (input.consumeSpacePress()) player.settle();
+      // Relâchement d'Espace → pose de la bombe : case adjacente dans la
+      // direction visée, ou case du joueur en fallback (géré par BombSystem).
+      // Avant `player.update` : si une direction est encore maintenue, la
+      // nouvelle bombe bloque le déplacement sur sa propre tuile.
+      if (input.consumeBombRelease()) {
+        bombs.placeBomb(player.tilePos.x, player.tilePos.y, input.aimDirection);
       }
+      // Pendant le maintien d'Espace, le déplacement est gelé : les touches de
+      // direction ne servent qu'à viser.
+      if (!input.isAiming) player.update(dt, input.direction);
       bombs.update(dt);
     },
     render: () => {
