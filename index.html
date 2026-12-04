@@ -242,8 +242,8 @@
         touch-action: none;
       }
 
-      /* Garde d'orientation (BM-20) : le jeu se joue en portrait sur téléphone —
-         voile plein écran demandé quand l'appareil est en paysage. Opaque (la
+      /* Garde d'orientation (BM-20) : le jeu se joue en paysage sur téléphone —
+         voile plein écran demandé quand l'appareil est en portrait. Opaque (la
          partie est en pause derrière), au-dessus des contrôles tactiles (z-30). */
       .orientation-guard {
         position: fixed;
@@ -276,47 +276,24 @@
         padding: 0 24px;
       }
 
-      /* Portrait étroit (smartphone) : le jeu se joue en portrait — on réduit
-         les contrôles, on garde la place au bouton pause et on évite que le
-         HUD / les titres d'écran débordent de la largeur du téléphone. */
-      @media (orientation: portrait) and (max-width: 560px) {
+      /* Paysage étroit (smartphone) : le jeu se joue en paysage — on réduit les
+         contrôles pour qu'ils tiennent sur le petit côté (hauteur) et on garde
+         le HUD / le bouton pause hors de l'encoche. La largeur est large, le
+         HUD et les titres d'écran n'ont rien à rétrécir. */
+      @media (orientation: landscape) and (max-height: 560px) {
         .touch-controls {
           --touch-btn: 56px;
           --touch-bomb: 72px;
         }
 
-        /* HUD : borne à droite pour ne pas empiéter sur le bouton pause (haut
-           droite), retour à la ligne autorisé, polices réduites. */
+        /* HUD hors de l'encoche (insets safe-area haut). */
         .hud {
           top: calc(12px + env(safe-area-inset-top, 0px));
-          right: calc(80px + env(safe-area-inset-right, 0px));
-          flex-wrap: wrap;
-          row-gap: 4px;
-        }
-
-        .hud-title {
-          font-size: 16px;
-          letter-spacing: 1px;
-        }
-
-        .hud-time,
-        .hud-level,
-        .hud-score,
-        .hud-bombs,
-        .hud-lives {
-          font-size: 12px;
         }
 
         /* Bouton pause hors de l'encoche (insets safe-area haut). */
         .touch-pause {
           top: calc(12px + env(safe-area-inset-top, 0px));
-        }
-
-        /* Titres d'écran : « BOMBERMAN » / « GAME OVER » tiennent sur la
-           largeur du téléphone. */
-        .screen-title {
-          font-size: 40px;
-          letter-spacing: 6px;
         }
       }
     </style>

@@ -124,14 +124,14 @@ function main(): void {
   const screens = new GameScreens(document.body, { touch: touch !== null });
   screens.show(machine.current);
 
-  // BM-20 : le jeu se joue en mode portrait sur téléphone. En paysage, un voile
-  // plein écran demande de repasser en portrait ; la partie est mise en pause
-  // pendant ce temps (reprise automatique au retour en portrait). Uniquement
+  // BM-20 : le jeu se joue en mode paysage sur téléphone. En portrait, un voile
+  // plein écran demande de repasser en paysage ; la partie est mise en pause
+  // pendant ce temps (reprise automatique au retour en paysage). Uniquement
   // sur appareil tactile — sans tactile, rien ne change (non régressif).
   let orientationPaused = false;
   if (isTouchDevice()) {
     new OrientationGuard(document.body, {
-      onLandscape: () => {
+      onPortrait: () => {
         // On gèle seulement si la partie est en cours : menu / game over /
         // victoire n'ont rien à mettre en pause (le voile suffit).
         if (machine.current === 'playing') {
@@ -140,7 +140,7 @@ function main(): void {
           screens.show(machine.current);
         }
       },
-      onPortrait: () => {
+      onLandscape: () => {
         // Reprendre uniquement si c'est la garde qui a mis en pause — une
         // pause manuelle (⏸ / P) doit rester en place.
         if (orientationPaused && machine.current === 'paused') {

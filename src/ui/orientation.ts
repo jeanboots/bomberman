@@ -1,13 +1,13 @@
 /**
- * Garde d'orientation (BM-20) — le jeu se joue en mode portrait sur téléphone.
+ * Garde d'orientation (BM-20) — le jeu se joue en mode paysage sur téléphone.
  *
- * Si la fenêtre passe en paysage (largeur > hauteur) sur un écran de taille
- * téléphone, on affiche un voile plein écran demandant de repasser en portrait ;
- * il se masque au retour en portrait. Les callbacks `onLandscape` /
- * `onPortrait` permettent à l'appelant (`main.ts`) de mettre la partie en pause
- * pendant que le voile est affiché et de la reprendre au retour en portrait.
+ * Si la fenêtre passe en portrait (hauteur > largeur) sur un écran de taille
+ * téléphone, on affiche un voile plein écran demandant de repasser en paysage ;
+ * il se masque au retour en paysage. Les callbacks `onPortrait` /
+ * `onLandscape` permettent à l'appelant (`main.ts`) de mettre la partie en pause
+ * pendant que le voile est affiché et de la reprendre au retour en paysage.
  *
- * L'API Screen Orientation (`screen.orientation.lock('portrait')`) ne fonctionne
+ * L'API Screen Orientation (`screen.orientation.lock('landscape')`) ne fonctionne
  * qu'en fullscreen et n'est pas supportée par iOS Safari : le voile est la
  * solution portable, celle utilisée par la plupart des jeux web.
  *
@@ -17,24 +17,24 @@
 
 /**
  * Côté court maximal (px) pour être considéré comme un téléphone — même seuil
- * que la media query « portrait étroit » de index.html (560 px). Un laptop
- * tactile en paysage (côté court ≥ ~700 px) n'affiche jamais le voile.
+ * que la media query « paysage étroit » de index.html (560 px). Un laptop
+ * tactile en portrait (côté court ≥ ~700 px) n'affiche jamais le voile.
  */
 const PHONE_MAX_SHORT_SIDE = 560;
 
 /** Callbacks d'orientation pour l'appelant (pause / reprise de la partie). */
 export interface OrientationCallbacks {
-  /** Paysage détecté sur téléphone : le voile s'affiche. */
-  onLandscape(): void;
-  /** Retour en portrait (ou plus de paysage) : le voile se masque. */
+  /** Portrait détecté sur téléphone : le voile s'affiche. */
   onPortrait(): void;
+  /** Retour en paysage (ou plus de portrait) : le voile se masque. */
+  onLandscape(): void;
 }
 
 export class OrientationGuard {
   private readonly overlay: HTMLDivElement;
   private readonly callbacks: OrientationCallbacks;
-  /** Voile affiché (paysage sur téléphone) — évite d'écrire dans le DOM à chaque `resize`. */
-  private landscapeShown = false;
+  /** Voile affiché (portrait sur téléphone) — évite d'écrire dans le DOM à chaque `resize`. */
+  private portraitShown = false;
 
   constructor(container: HTMLElement, callbacks: OrientationCallbacks) {
     this.callbacks = callbacks;
@@ -48,7 +48,7 @@ export class OrientationGuard {
     icon.textContent = '🔄';
     const text = document.createElement('div');
     text.className = 'orientation-text';
-    text.textContent = 'Passe ton téléphone en mode portrait';
+    text.textContent = 'Passe ton téléphone en mode paysage';
     this.overlay.append(icon, text);
     container.appendChild(this.overlay);
 
@@ -56,7 +56,7 @@ export class OrientationGuard {
     // en plus sur certains mobiles. Le couple est idempotent (état booléen).
     window.addEventListener('resize', this.check);
     window.addEventListener('orientationchange', this.check);
-    // L'appareil peut ouvrir directement en paysage : on vérifie à l'init.
+    // L'appareil peut ouvrir directement en portrait : on vérifie à l'init.
     this.check();
   }
 
@@ -66,15 +66,15 @@ export class OrientationGuard {
     this.overlay.remove();
   }
 
-  /** Paysage sur un écran de taille téléphone ? (voile affiché sinon) */
+  /** Portrait sur un écran de taille téléphone ? (voile affiché sinon) */
   private check = (): void => {
-    const landscape =
-      window.innerWidth > window.innerHeight &&
+    const portrait =
+      window.innerHeight > window.innerWidth &&
       Math.min(window.innerWidth, window.innerHeight) <= PHONE_MAX_SHORT_SIDE;
-    if (landscape === this.landscapeShown) return;
-    this.landscapeShown = landscape;
-    this.overlay.classList.toggle('hidden', !landscape);
-    if (landscape) this.callbacks.onLandscape();
-    else this.callbacks.onPortrait();
+    if (portrait === this.portraitShown) return;
+    this.portraitShown = portrait;
+    this.overlay.classList.toggle('hidden', !portrait);
+    if (portrait) this.callbacks.onPortrait();
+    else this.callbacks.onLandscape();
   };
 }
