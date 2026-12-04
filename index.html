@@ -230,12 +230,81 @@
         touch-action: none;
       }
 
-      /* Portrait étroit (smartphone) : on réduit les contrôles pour laisser de
-         la place au gameplay — les zones restent d'au moins 48×48 px. */
+      /* Garde d'orientation (BM-20) : le jeu se joue en portrait sur téléphone —
+         voile plein écran demandé quand l'appareil est en paysage. Opaque (la
+         partie est en pause derrière), au-dessus des contrôles tactiles (z-30). */
+      .orientation-guard {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+        align-items: center;
+        justify-content: center;
+        background: #1e222b;
+        font-family: 'Courier New', monospace;
+        color: #ffffff;
+        text-align: center;
+        user-select: none;
+        touch-action: none; /* pas de scroll / zoom parasite */
+        z-index: 40; /* au-dessus des contrôles tactiles (z-30) */
+      }
+
+      .orientation-guard.hidden {
+        display: none;
+      }
+
+      .orientation-icon {
+        font-size: 64px;
+      }
+
+      .orientation-text {
+        font-size: 18px;
+        letter-spacing: 1px;
+        padding: 0 24px;
+      }
+
+      /* Portrait étroit (smartphone) : le jeu se joue en portrait — on réduit
+         les contrôles, on garde la place au bouton pause et on évite que le
+         HUD / les titres d'écran débordent de la largeur du téléphone. */
       @media (orientation: portrait) and (max-width: 560px) {
         .touch-controls {
           --touch-btn: 56px;
           --touch-bomb: 72px;
+        }
+
+        /* HUD : borne à droite pour ne pas empiéter sur le bouton pause (haut
+           droite), retour à la ligne autorisé, polices réduites. */
+        .hud {
+          top: calc(12px + env(safe-area-inset-top, 0px));
+          right: calc(80px + env(safe-area-inset-right, 0px));
+          flex-wrap: wrap;
+          row-gap: 4px;
+        }
+
+        .hud-title {
+          font-size: 16px;
+          letter-spacing: 1px;
+        }
+
+        .hud-time,
+        .hud-level,
+        .hud-score,
+        .hud-bombs,
+        .hud-lives {
+          font-size: 12px;
+        }
+
+        /* Bouton pause hors de l'encoche (insets safe-area haut). */
+        .touch-pause {
+          top: calc(12px + env(safe-area-inset-top, 0px));
+        }
+
+        /* Titres d'écran : « BOMBERMAN » / « GAME OVER » tiennent sur la
+           largeur du téléphone. */
+        .screen-title {
+          font-size: 40px;
+          letter-spacing: 6px;
         }
       }
     </style>
