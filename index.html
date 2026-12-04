@@ -2,7 +2,10 @@
 <html lang="fr">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- BM-20 : `user-scalable=no` + `maximum-scale=1` empêchent le zoom (pince /
+         double-tap) pendant la partie ; `viewport-fit=cover` active les insets
+         safe-area pour positionner les contrôles tactiles hors des encoches. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <title>Bomberman</title>
     <style>
       html,
@@ -122,6 +125,118 @@
       .screen-hint {
         font-size: 13px;
         opacity: 0.6;
+      }
+
+      /* Contrôles tactiles (BM-20) — superposés au canvas, affichés uniquement
+         sur appareil tactile : croix directionnelle (bas gauche), bombe
+         (bas droite), pause (haut droite). Opacité partielle pour ne pas
+         masquer le gameplay ; zones de contact d'au moins 48×48 px. */
+      .touch-controls {
+        --touch-btn: 64px;
+        --touch-bomb: 84px;
+        position: fixed;
+        inset: 0;
+        pointer-events: none; /* seules les zones de contact ci-dessous sont actives */
+        z-index: 30; /* au-dessus des écrans (z-20) : le bouton pause reste utilisable sur l'écran de pause */
+      }
+
+      .touch-controls .hidden {
+        display: none;
+      }
+
+      .touch-btn {
+        pointer-events: auto;
+        touch-action: none; /* pas de scroll / zoom depuis un contrôle */
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-touch-callout: none; /* pas de menu d'appel iOS au long-press */
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin: 0;
+        padding: 0;
+        border: 2px solid rgba(255, 255, 255, 0.35);
+        border-radius: 16px;
+        background: rgba(255, 255, 255, 0.12); /* opacité partielle */
+        color: #ffffff;
+        font-family: 'Courier New', monospace;
+        -webkit-tap-highlight-color: transparent;
+      }
+
+      .touch-btn:active {
+        background: rgba(255, 255, 255, 0.3);
+      }
+
+      /* Croix directionnelle : grille 3×3 en croix, une grande zone par direction. */
+      .touch-dpad {
+        position: absolute;
+        left: calc(16px + env(safe-area-inset-left, 0px));
+        bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+        display: grid;
+        grid-template-columns: repeat(3, var(--touch-btn));
+        grid-template-rows: repeat(3, var(--touch-btn));
+        gap: 4px;
+      }
+
+      .touch-dir {
+        width: var(--touch-btn);
+        height: var(--touch-btn);
+        font-size: calc(var(--touch-btn) * 0.45);
+      }
+
+      .touch-dir-up {
+        grid-area: 1 / 2;
+      }
+
+      .touch-dir-left {
+        grid-area: 2 / 1;
+      }
+
+      .touch-dir-right {
+        grid-area: 2 / 3;
+      }
+
+      .touch-dir-down {
+        grid-area: 3 / 2;
+      }
+
+      /* Bouton bombe : gros bouton rond dédié (équivalent de la touche Espace). */
+      .touch-bomb {
+        position: absolute;
+        right: calc(16px + env(safe-area-inset-right, 0px));
+        bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+        width: var(--touch-bomb);
+        height: var(--touch-bomb);
+        border-radius: 50%;
+        font-size: calc(var(--touch-bomb) * 0.5);
+      }
+
+      /* Bouton pause : accessible en haut à droite (équivalent de la touche P). */
+      .touch-pause {
+        position: absolute;
+        top: 12px;
+        right: calc(12px + env(safe-area-inset-right, 0px));
+        width: 56px;
+        height: 56px;
+        font-size: 24px;
+      }
+
+      /* Couche de touche plein écran : démarre / relance la partie en menu,
+         game over ou victoire (équivalent d'Entrée). Masquée pendant la partie. */
+      .touch-taplayer {
+        position: absolute;
+        inset: 0;
+        pointer-events: auto;
+        touch-action: none;
+      }
+
+      /* Portrait étroit (smartphone) : on réduit les contrôles pour laisser de
+         la place au gameplay — les zones restent d'au moins 48×48 px. */
+      @media (orientation: portrait) and (max-width: 560px) {
+        .touch-controls {
+          --touch-btn: 56px;
+          --touch-bomb: 72px;
+        }
       }
     </style>
   </head>

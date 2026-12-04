@@ -1,7 +1,8 @@
 import { GameLoop } from './game/loop';
 import { createInitialState, updateState } from './game/state';
 import { GameStateMachine } from './game/stateMachine';
-import { KeyboardInput } from './game/input';
+import { KeyboardInput, MergedInput } from './game/input';
+import type { GameInput } from './game/input';
 import { PLAYER_SPAWN_X, PLAYER_SPAWN_Y } from './game/config';
 import { bus } from './game/events';
 import { Player } from './entities/player';
@@ -25,6 +26,7 @@ import { Hud } from './ui/hud';
 import { EnemyView } from './render/enemy';
 import { FadeOverlay } from './ui/fade';
 import { GameScreens } from './ui/screens';
+import { TouchControls, isTouchDevice } from './ui/touchControls';
 import type { LevelData } from './levels/level';
 import level1Data from './levels/level1.json';
 import level2Data from './levels/level2.json';
@@ -73,7 +75,12 @@ function main(): void {
   // Combat (BM-10) : dégâts du joueur (explosion / contact ennemi), vies,
   // mort + respawn, score des ennemis tués et fin de partie.
   const combat = new CombatSystem(state, player, enemies, explosions);
-  const input = new KeyboardInput(window);
+  const keyboard = new KeyboardInput(window);
+  // BM-20 : détection de plateforme — si l'appareil supporte le tactile, on
+  // ajoute les contrôles tactiles (croix + bombe + pause) ; ils coexistent
+  // avec le clavier. Sur un desktop sans tactile, rien ne change.
+  const touch = isTouchDevice() ? new TouchControls(document.body) : null;
+  const input: GameInput = touch !== null ? new MergedInput([keyboard, touch]) : keyboard;
 
   // Rendu (Three.js) + interface (DOM)
   const renderer = new GameRenderer(container);
@@ -105,8 +112,9 @@ function main(): void {
   // Machine à états du jeu (BM-13) : MENU → PLAYING ⇄ PAUSED → GAME_OVER / VICTORY.
   // Démarre au menu : le monde est construit mais gelé derrière l'écran titre.
   const machine = new GameStateMachine();
-  // Écrans en overlay DOM (BM-13) — pas de Three.js.
-  const screens = new GameScreens(document.body);
+  // Écrans en overlay DOM (BM-13) — pas de Three.js. Sur un appareil tactile,
+  // les sous-titres indiquent la commande au doigt (BM-20).
+  const screens = new GameScreens(document.body, { touch: touch !== null });
   screens.show(machine.current);
 
   // Chargement d'un niveau (BM-12/BM-13) : on recharge la carte et on
@@ -211,6 +219,11 @@ function main(): void {
 
   const loop = new GameLoop({
     update: (dt) => {
+      // BM-20 : la visibilité des contrôles tactiles suit la phase du jeu —
+      // croix + bombe en `playing`, bouton pause en `playing`/`paused`, couche
+      // de touche pour démarrer / rejouer dans les autres phases.
+      touch?.setPhase(machine.current);
+
       // Les appuis sont consommés chaque frame, dans tous les états : un appui
       // ne doit jamais « traverser » un changement d'état (mort BM-10, pause /
       // menu / restart BM-13).
