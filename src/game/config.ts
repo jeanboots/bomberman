@@ -42,6 +42,21 @@ export const CHAIN_EXPLOSION_DELAY = 0.3;
 /** Durée de l'animation d'ouverture de la porte, en secondes (BM-11). */
 export const DOOR_OPEN_DURATION = 1;
 
+/** Vies du joueur au départ (BM-10). */
+export const PLAYER_LIVES = 3;
+
+/** Durée de l'animation de mort du joueur, en secondes (BM-10). */
+export const DEATH_ANIMATION_DURATION = 0.5;
+
+/** Délai entre la mort et le respawn au point de départ, en secondes (BM-10). */
+export const RESPAWN_DELAY = 1;
+
+/** Durée de l'invincibilité après un respawn, en secondes — clignotement (BM-10). */
+export const INVINCIBILITY_DURATION = 2;
+
+/** Points gagnés en tuant un ennemi (BM-10). */
+export const ENEMY_KILL_SCORE = 100;
+
 /**
  * Durée d'une phase de fondu de transition (sortie OU entrée), en secondes (BM-12) :
  * la transition complète entre deux niveaux dure 2 × 0.25 = 0.5 s.

@@ -6,7 +6,7 @@ import { bus } from './game/events';
 import { Player } from './entities/player';
 import { GameRenderer } from './render/renderer';
 import { buildLevel, rebuildLevel, removeTileMesh, tileWorldPosition } from './render/level';
-import { createPlayerMesh, PLAYER_MESH_HEIGHT } from './render/player';
+import { applyPlayerCombatVisuals, createPlayerMesh, PLAYER_MESH_HEIGHT } from './render/player';
 import { BombView } from './render/bomb';
 import { ExplosionView } from './render/explosion';
 import { ItemView } from './render/item';
@@ -15,6 +15,7 @@ import { MapSystem, parseLevel } from './systems/map';
 import { BombSystem } from './systems/bombs';
 import { ExplosionSystem } from './systems/explosion';
 import { EnemySystem } from './systems/enemies';
+import { CombatSystem } from './systems/combat';
 import { ItemSystem } from './systems/items';
 import { DoorSystem } from './systems/door';
 import { PickupSystem } from './systems/pickup';
@@ -64,6 +65,9 @@ function main(): void {
   // Ramassage des power-ups (BM-07) : le joueur entrant dans une tuile avec un
   // item voit son effet appliqué aux stats ; `item:picked` est émis sur le bus.
   const pickups = new PickupSystem(player, items, bombs, explosions);
+  // Combat (BM-10) : dégâts du joueur (explosion / contact ennemi), vies,
+  // mort + respawn, score des ennemis tués et fin de partie.
+  const combat = new CombatSystem(state, player, enemies, explosions);
   const input = new KeyboardInput(window);
 
   // Rendu (Three.js) + interface (DOM)
@@ -103,7 +107,7 @@ function main(): void {
     // Power-ups réinitialisés (règle originale) : stats du joueur + limites
     // des bombes/explosions synchronisées.
     pickups.reset();
-    player.respawn(PLAYER_SPAWN_X, PLAYER_SPAWN_Y);
+    player.respawnAt(PLAYER_SPAWN_X, PLAYER_SPAWN_Y);
     // Ennemis (BM-08) : réinstanciés sur les spawns du nouveau niveau — les
     // ancres de l'ancienne génération ont été effacées par `bombs.clear()`.
     enemies = new EnemySystem(level, map, bombs, explosions);
@@ -123,6 +127,14 @@ function main(): void {
   bus.on('tile:destroyed', ({ x, y }) => {
     removeTileMesh(levelGroup, x, y);
   });
+  // Ennemi tué (BM-08) → score + `score:changed` (BM-10).
+  bus.on('enemy:killed', () => {
+    combat.onEnemyKilled();
+  });
+  // Plus aucune vie (BM-10) : le jeu se fige — BM-13 branchera son écran dessus.
+  bus.on('game:over', () => {
+    state.status = 'game-over';
+  });
 
   window.addEventListener('resize', () => {
     renderer.resize(window.innerWidth, window.innerHeight);
@@ -137,19 +149,30 @@ function main(): void {
       if (!levelManager.isPlaying) return;
 
       updateState(state, dt);
-      // BM-19 : appui d'Espace = début de visée — le joueur se pose sur sa
-      // tuile pour que la cible du placement soit non ambiguë.
-      if (input.consumeSpacePress()) player.settle();
-      // Relâchement d'Espace → pose de la bombe : case adjacente dans la
-      // direction visée, ou case du joueur en fallback (géré par BombSystem).
-      // Avant `player.update` : si une direction est encore maintenue, la
-      // nouvelle bombe bloque le déplacement sur sa propre tuile.
-      if (input.consumeBombRelease()) {
-        bombs.placeBomb(player.tilePos.x, player.tilePos.y, input.aimDirection);
+      // BM-10 : après `game:over` le jeu est figé — plus aucune mise à jour.
+      if (state.status !== 'running') return;
+      // Les appuis sont consommés chaque frame même pendant la mort : un
+      // relâchement d'Espace en cours de mort ne doit pas poser de bombe au
+      // respawn (BM-10).
+      const spacePressed = input.consumeSpacePress();
+      const bombReleased = input.consumeBombRelease();
+      // BM-10 : pendant la mort / l'attente de respawn, le joueur est gelé —
+      // ni déplacement, ni bombe.
+      if (combat.playerPhase === 'alive') {
+        // BM-19 : appui d'Espace = début de visée — le joueur se pose sur sa
+        // tuile pour que la cible du placement soit non ambiguë.
+        if (spacePressed) player.settle();
+        // Relâchement d'Espace → pose de la bombe : case adjacente dans la
+        // direction visée, ou case du joueur en fallback (géré par BombSystem).
+        // Avant `player.update` : si une direction est encore maintenue, la
+        // nouvelle bombe bloque le déplacement sur sa propre tuile.
+        if (bombReleased) {
+          bombs.placeBomb(player.tilePos.x, player.tilePos.y, input.aimDirection);
+        }
+        // Pendant le maintien d'Espace, le déplacement est gelé : les touches de
+        // direction ne servent qu'à viser.
+        if (!input.isAiming) player.update(dt, input.direction);
       }
-      // Pendant le maintien d'Espace, le déplacement est gelé : les touches de
-      // direction ne servent qu'à viser.
-      if (!input.isAiming) player.update(dt, input.direction);
       // Détonations → explosions.explode via le bus ; puis réactions en chaîne
       // et durée de vie des explosions actives.
       bombs.update(dt);
@@ -162,17 +185,25 @@ function main(): void {
       // sinon PickupSystem la ramasserait en premier sans effet sur la porte.
       door.update(dt);
       // Ramassage (BM-07) : après les mises à jour du monde, le joueur ramasse
-      // l'item éventuel de sa tuile (stats + `item:picked`).
-      pickups.update(dt);
-
+      // l'item éventuel de sa tuile (stats + `item:picked`). Un joueur mort ne
+      // ramasse rien (BM-10).
+      if (combat.playerPhase === 'alive') pickups.update(dt);
+      // Combat (BM-10) : en dernier — lit les positions finales et la zone de
+      // dégâts des explosions de cette frame ; gère mort/respawn, score et
+      // fin de partie (`game:over` fige le jeu à la frame suivante).
+      combat.update(dt);
       // BM-12 : le joueur posé sur la porte ouverte sort du niveau — la
       // transition (fondu 0.5 s) démarre, puis chargement du niveau suivant ou
-      // `game:victory` (dernier niveau, hook BM-13).
-      const doorPos = door.doorPos;
-      if (door.doorOpen && doorPos !== null) {
-        const tile = player.tilePos;
-        if (player.isSettled && tile.x === doorPos.x && tile.y === doorPos.y) {
-          levelManager.onDoorCrossed();
+      // `game:victory` (dernier niveau, hook BM-13). Vérifié APRÈS combat : un
+      // joueur mort cette frame sur la tuile de la porte respawn au lieu de
+      // passer le niveau (BM-10).
+      if (combat.playerPhase === 'alive') {
+        const doorPos = door.doorPos;
+        if (door.doorOpen && doorPos !== null) {
+          const tile = player.tilePos;
+          if (player.isSettled && tile.x === doorPos.x && tile.y === doorPos.y) {
+            levelManager.onDoorCrossed();
+          }
         }
       }
     },
@@ -181,6 +212,14 @@ function main(): void {
       // Position monde interpolée : la grille est centrée sur l'origine.
       const pos = tileWorldPosition(player.x, player.y, levelData.width, levelData.height);
       playerMesh.position.set(pos.x, PLAYER_MESH_HEIGHT / 2, pos.z);
+      // Visuels de combat (BM-10) : rétrécissement à la mort, invisibilité
+      // pendant le respawn, clignotement d'invincibilité.
+      applyPlayerCombatVisuals(
+        playerMesh,
+        combat.playerPhase,
+        combat.deathProgress,
+        combat.invincibleTimeLeft,
+      );
       bombView.sync(bombs.activeBombs);
       explosionView.sync(explosions.activeExplosions);
       enemyView.sync(enemies.activeEnemies);
