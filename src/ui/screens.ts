@@ -26,7 +26,7 @@ export class GameScreens {
 
   constructor(container: HTMLElement) {
     const menu = this.createScreen('BOMBERMAN', 'Appuie sur Entrée', {
-      hint: 'ZQSD / Flèches : bouger · Espace : bombe · P : pause',
+      hint: 'ZQSD / Flèches : bouger · Espace : bombe · P : pause · M : son',
     });
     const pause = this.createScreen('PAUSE', 'Appuie sur P pour reprendre');
     const gameOver = this.createScreen('GAME OVER', 'Appuie sur Entrée pour rejouer', { score: true });
