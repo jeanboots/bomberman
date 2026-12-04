@@ -158,6 +158,21 @@ export class Player extends Entity {
   }
 
   /**
+   * Téléporte le joueur sur la tuile (x, y) et l'y pose immobile — respawn
+   * après mort (BM-10). Les stats ne sont pas touchées.
+   */
+  respawnAt(x: number, y: number): void {
+    this.fromX = x;
+    this.fromY = y;
+    this.toX = x;
+    this.toY = y;
+    this.progress = 0;
+    this.moving = false;
+    this.position.x = x;
+    this.position.y = y;
+  }
+
+  /**
    * Interrompt le déplacement en cours et pose le joueur sur sa tuile cible.
    * Sert au démarrage de la visée de bombe (BM-19) : pendant le maintien
    * d'Espace le joueur est gelé, il doit donc être sur une tuile stable pour

@@ -17,8 +17,14 @@ export interface GameEventMap {
   'key:picked': { x: number; y: number };
   /** Le joueur a ramassé un item au sol (BM-07) — hook pour le HUD / l'audio. */
   'item:picked': { x: number; y: number; type: ItemType };
-  /** Un ennemi a été tué par une explosion (`x, y` = tuile de sa mort) — le score sera branché dessus. */
+  /** Un ennemi a été tué par une explosion (`x, y` = tuile de sa mort) — consommé par `CombatSystem` (BM-10). */
   'enemy:killed': { x: number; y: number };
+  /** Le joueur est touché (explosion ou contact ennemi) : animation de mort puis respawn (BM-10). */
+  'player:died': { x: number; y: number };
+  /** Le score a changé — payload = nouveau score total (BM-10, hook HUD / audio). */
+  'score:changed': { score: number };
+  /** Plus aucune vie : le jeu est figé (hook BM-13) (BM-10). */
+  'game:over': { score: number };
 }
 
 type Listener<T> = (payload: T) => void;
