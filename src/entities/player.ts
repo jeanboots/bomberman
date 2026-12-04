@@ -158,6 +158,22 @@ export class Player extends Entity {
   }
 
   /**
+   * Téléporte le joueur sur la tuile (x, y) et l'y pose immobile — respawn
+   * après mort (BM-10) et chargement d'un nouveau niveau (BM-12). Les stats ne
+   * sont pas touchées (gérées séparément par `PickupSystem.reset`).
+   */
+  respawnAt(x: number, y: number): void {
+    this.fromX = x;
+    this.fromY = y;
+    this.toX = x;
+    this.toY = y;
+    this.progress = 0;
+    this.moving = false;
+    this.position.x = x;
+    this.position.y = y;
+  }
+
+  /**
    * Interrompt le déplacement en cours et pose le joueur sur sa tuile cible.
    * Sert au démarrage de la visée de bombe (BM-19) : pendant le maintien
    * d'Espace le joueur est gelé, il doit donc être sur une tuile stable pour
@@ -172,20 +188,5 @@ export class Player extends Entity {
     // `position` est normalement recalculée dans `update`, qui est sauté pendant la visée.
     this.position.x = this.toX;
     this.position.y = this.toY;
-  }
-
-  /**
-   * Repose le joueur immobile sur la tuile (x, y) — chargement d'un nouveau
-   * niveau (BM-12). Les stats sont gérées séparément par `PickupSystem.reset`.
-   */
-  respawn(x: number, y: number): void {
-    this.fromX = x;
-    this.fromY = y;
-    this.toX = x;
-    this.toY = y;
-    this.progress = 0;
-    this.moving = false;
-    this.position.x = x;
-    this.position.y = y;
   }
 }
