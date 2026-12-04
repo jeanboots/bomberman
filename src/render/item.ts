@@ -34,7 +34,7 @@ const ITEM_GEOMETRIES: Record<ItemType, () => THREE.BufferGeometry> = {
 /** Crée le mesh d'un item selon son type (couleur + forme distinctes). */
 export function createItemMesh(type: ItemType): THREE.Mesh {
   const geometry = ITEM_GEOMETRIES[type]();
-  const material = new THREE.MeshBasicMaterial({ color: ITEM_COLORS[type] });
+  const material = new THREE.MeshLambertMaterial({ color: ITEM_COLORS[type] });
   return new THREE.Mesh(geometry, material);
 }
 

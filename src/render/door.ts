@@ -33,7 +33,7 @@ export class DoorView {
   ) {
     if (doorPos === null) return; // niveau sans porte : rien à rendre
     const geometry = new THREE.CylinderGeometry(CELL_SIZE * 0.35, CELL_SIZE * 0.35, CELL_SIZE, 16);
-    const material = new THREE.MeshBasicMaterial({ color: DOOR_COLOR });
+    const material = new THREE.MeshLambertMaterial({ color: DOOR_COLOR });
     this.mesh = new THREE.Mesh(geometry, material);
     const pos = tileWorldPosition(doorPos.x, doorPos.y, gridWidth, gridHeight);
     // La géométrie est centrée : on la pose sur le sol (y = 0), comme `buildLevel`.
