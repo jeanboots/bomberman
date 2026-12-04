@@ -14,6 +14,12 @@ export const PLAYER_SPEED = 4;
 /** Vitesse des ennemis en tuiles par seconde (~2.5 tiles/s, plus lent que le joueur). */
 export const ENEMY_SPEED = 2.5;
 
+/** Vitesse du Chaser en tuiles par seconde (BM-09) : légèrement inférieure à la vitesse de base du joueur — rattrapable mais fuyable. */
+export const CHASER_SPEED = 3.5;
+
+/** Intervalle de recalcul du pathfinding du Chaser, en secondes (BM-09). */
+export const CHASER_PATH_RECALC_INTERVAL = 0.5;
+
 /** Tuile de départ du joueur : coin bas-gauche, comme dans le Bomberman original. */
 export const PLAYER_SPAWN_X = 1;
 export const PLAYER_SPAWN_Y = GRID_HEIGHT - 2;
