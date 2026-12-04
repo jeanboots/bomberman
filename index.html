@@ -32,6 +32,8 @@
         font-family: 'Courier New', monospace;
         color: #ffffff;
         user-select: none;
+        /* Overlay informatif (BM-14) : ne bloque ni la vue, ni les entrées. */
+        pointer-events: none;
       }
 
       .hud-title {
@@ -47,6 +49,13 @@
 
       .hud-score {
         font-size: 14px;
+        letter-spacing: 1px;
+      }
+
+      /* Bombes actives/max (BM-14) — doré, comme la mèche des bombes. */
+      .hud-bombs {
+        font-size: 14px;
+        color: #d4af37;
         letter-spacing: 1px;
       }
 
