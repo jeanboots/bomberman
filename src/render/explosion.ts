@@ -14,6 +14,10 @@ const TILE_STAGGER = 0.05;
 const TILE_POP_TIME = 0.08;
 /** Durée du fondu final avant disparition (secondes). */
 const FADE_OUT_TIME = 0.15;
+/** Durée du flash central à la détonation (secondes) — lisibilité (BM-16). */
+const FLASH_TIME = 0.22;
+/** Durée de l'onde de choc qui s'étend depuis le centre (secondes) — BM-16. */
+const RING_TIME = 0.38;
 
 interface TileVisual {
   group: THREE.Group;
@@ -27,6 +31,14 @@ interface ExplosionVisual {
   innerGeometry: THREE.BoxGeometry;
   outerMaterial: THREE.MeshBasicMaterial;
   innerMaterial: THREE.MeshBasicMaterial;
+  /** Flash central (éclair à la détonation, BM-16). */
+  flash: THREE.Mesh;
+  flashGeometry: THREE.SphereGeometry;
+  flashMaterial: THREE.MeshBasicMaterial;
+  /** Onde de choc (anneau qui s'étend depuis le centre, BM-16). */
+  ring: THREE.Mesh;
+  ringGeometry: THREE.RingGeometry;
+  ringMaterial: THREE.MeshBasicMaterial;
   tiles: Map<string, TileVisual>;
 }
 
@@ -67,7 +79,51 @@ function createExplosionVisual(explosion: Explosion, gridWidth: number, gridHeig
     tiles.set(key, { group: tileGroup, appearAt: tile.distance * TILE_STAGGER });
   }
 
-  return { group, outerGeometry, innerGeometry, outerMaterial, innerMaterial, tiles };
+  // Flash central (BM-16) : éclair blanc-chaud qui marque le moment de la
+  // détonation — sans lui, l'explosion « démarre » en douceur sur les flammes.
+  const flashGeometry = new THREE.SphereGeometry(CELL_SIZE * 0.55, 16, 12);
+  const flashMaterial = new THREE.MeshBasicMaterial({
+    color: 0xfff2c9,
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const flash = new THREE.Mesh(flashGeometry, flashMaterial);
+  flash.renderOrder = 1; // après les flammes (transparentes, renderOrder 0)
+
+  // Onde de choc (BM-16) : anneau qui s'étend depuis le centre pendant la
+  // détonation — rend l'origine de l'explosion lisible d'un coup d'œil.
+  const ringGeometry = new THREE.RingGeometry(CELL_SIZE * 0.42, CELL_SIZE * 0.58, 32);
+  ringGeometry.rotateX(-Math.PI / 2); // à plat sur le sol
+  const ringMaterial = new THREE.MeshBasicMaterial({
+    color: 0xffd76e,
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  const ring = new THREE.Mesh(ringGeometry, ringMaterial);
+  ring.renderOrder = 1;
+
+  const centerPos = tileWorldPosition(explosion.x, explosion.y, gridWidth, gridHeight);
+  flash.position.set(centerPos.x, CELL_SIZE * 0.15, centerPos.z);
+  ring.position.set(centerPos.x, 0.03, centerPos.z);
+  group.add(flash, ring);
+
+  return {
+    group,
+    outerGeometry,
+    innerGeometry,
+    outerMaterial,
+    innerMaterial,
+    flash,
+    flashGeometry,
+    flashMaterial,
+    ring,
+    ringGeometry,
+    ringMaterial,
+    tiles,
+  };
 }
 
 /**
@@ -106,6 +162,23 @@ export class ExplosionView {
       visual.outerMaterial.opacity = opacity;
       visual.innerMaterial.opacity = opacity;
 
+      // Flash central : expansion franche puis fondu quadratique (BM-16).
+      const flashT = Math.min(1, explosion.elapsed / FLASH_TIME);
+      visual.flash.visible = flashT < 1;
+      if (flashT < 1) {
+        visual.flash.scale.setScalar(0.5 + 1.6 * flashT);
+        visual.flashMaterial.opacity = (1 - flashT) * (1 - flashT);
+      }
+
+      // Onde de choc : expansion lissée (smoothstep) puis fondu (BM-16).
+      const ringT = Math.min(1, explosion.elapsed / RING_TIME);
+      visual.ring.visible = ringT < 1;
+      if (ringT < 1) {
+        const eased = ringT * ringT * (3 - 2 * ringT);
+        visual.ring.scale.setScalar(0.5 + 2.0 * eased);
+        visual.ringMaterial.opacity = 0.9 * (1 - eased);
+      }
+
       // Extension directionnelle : chaque tuile apparaît selon sa distance au centre.
       for (const tile of visual.tiles.values()) {
         if (explosion.elapsed < tile.appearAt) {
@@ -142,4 +215,8 @@ function disposeExplosionVisual(visual: ExplosionVisual): void {
   visual.innerGeometry.dispose();
   visual.outerMaterial.dispose();
   visual.innerMaterial.dispose();
+  visual.flashGeometry.dispose();
+  visual.flashMaterial.dispose();
+  visual.ringGeometry.dispose();
+  visual.ringMaterial.dispose();
 }

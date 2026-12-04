@@ -65,9 +65,18 @@ export class GameRenderer {
     this.camera.up.set(0, 0, -1);
     this.camera.lookAt(0, 0, 0);
 
-    // Sol coloré.
+    // Éclairage (BM-16) : lumière ambiante pour le fond + directionnelle
+    // inclinée pour donner du relief aux entités (capsules, sphères, items).
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.5);
+    this.scene.add(ambientLight);
+    const directionalLight = new THREE.DirectionalLight(0xffffff, 0.6);
+    directionalLight.position.set(12, 24, -10);
+    this.scene.add(directionalLight);
+    this.disposables.push(ambientLight, directionalLight);
+
+    // Sol coloré (éclairé : les tuiles posées dessus partagent le même rendu).
     const floorGeometry = new THREE.PlaneGeometry(WORLD_WIDTH, WORLD_HEIGHT);
-    const floorMaterial = new THREE.MeshBasicMaterial({ color: FLOOR_COLOR });
+    const floorMaterial = new THREE.MeshLambertMaterial({ color: FLOOR_COLOR });
     const floor = new THREE.Mesh(floorGeometry, floorMaterial);
     floor.rotation.x = -Math.PI / 2;
     this.scene.add(floor);
@@ -97,12 +106,26 @@ export class GameRenderer {
   addObject(object: THREE.Object3D): void {
     this.scene.add(object);
     object.traverse((child) => {
-      if (child instanceof THREE.Mesh || child instanceof THREE.LineSegments) {
+      if (
+        child instanceof THREE.Mesh ||
+        child instanceof THREE.LineSegments ||
+        child instanceof THREE.Points
+      ) {
         this.disposables.push(child.geometry);
         const materials = Array.isArray(child.material) ? child.material : [child.material];
         for (const material of materials) this.disposables.push(material);
       }
     });
+  }
+
+  /**
+   * Décale la caméra pour le screen shake (BM-16) — `(0, 0)` = pas de
+   * tremblement. La caméra orthographique regarde l'origine : la déplacer dans
+   * le plan XZ décale toute l'image, d'où l'effet de secousse.
+   */
+  setCameraShake(x: number, z: number): void {
+    this.camera.position.x = x;
+    this.camera.position.z = z;
   }
 
   /** Ajuste le viewport et le frustum de la caméra (la grille reste centrée). */

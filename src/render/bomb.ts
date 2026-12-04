@@ -28,13 +28,13 @@ export function createBombMesh(): THREE.Group {
 
   const body = new THREE.Mesh(
     new THREE.SphereGeometry(BODY_RADIUS, 20, 16),
-    new THREE.MeshBasicMaterial({ color: BOMB_COLOR }),
+    new THREE.MeshLambertMaterial({ color: BOMB_COLOR }),
   );
   body.position.y = BODY_RADIUS; // la géométrie est centrée : on la pose sur le sol
 
   const fuse = new THREE.Mesh(
     new THREE.CylinderGeometry(CELL_SIZE * 0.08, CELL_SIZE * 0.12, CELL_SIZE * 0.14, 12),
-    new THREE.MeshBasicMaterial({ color: FUSE_COLOR }),
+    new THREE.MeshLambertMaterial({ color: FUSE_COLOR }),
   );
   fuse.position.y = BODY_RADIUS * 2 + CELL_SIZE * 0.03;
 
