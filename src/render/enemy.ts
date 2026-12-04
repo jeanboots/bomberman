@@ -1,10 +1,13 @@
 import * as THREE from 'three';
 import { CELL_SIZE, MAX_DELTA_TIME } from '../game/config';
 import type { Enemy } from '../entities/enemy';
+import type { EnemyType } from '../levels/level';
 import { tileWorldPosition } from './level';
 
-/** Couleur de l'ennemi Patrol (rouge brique, comme le Pinko de l'original). */
-const ENEMY_COLOR = 0xc0392b;
+/** Couleur du Patrol : rouge brique (comme le Pinko de l'original). */
+const PATROL_COLOR = 0xc0392b;
+/** Couleur du Chaser : violet — le distingue du Patrol à l'écran (BM-09). */
+const CHASER_COLOR = 0x8e44ad;
 /** Rayon de la capsule — légèrement plus petit qu'une tuile. */
 const RADIUS = CELL_SIZE * 0.28;
 /** Longueur du corps cylindrique de la capsule. */
@@ -18,10 +21,11 @@ const PULSE_FREQUENCY = 1.6;
 /** Amplitude de la pulsation (échelle du mesh, ±7 %). */
 const PULSE_AMPLITUDE = 0.07;
 
-/** Crée le mesh d'un ennemi Patrol : une capsule rouge posée sur le sol. */
-export function createEnemyMesh(): THREE.Mesh {
+/** Crée le mesh d'un ennemi selon son type : une capsule posée sur le sol. */
+export function createEnemyMesh(type: EnemyType): THREE.Mesh {
+  const color = type === 'CHASER' ? CHASER_COLOR : PATROL_COLOR;
   const geometry = new THREE.CapsuleGeometry(RADIUS, BODY_LENGTH, 4, 16);
-  const material = new THREE.MeshLambertMaterial({ color: ENEMY_COLOR });
+  const material = new THREE.MeshBasicMaterial({ color });
   return new THREE.Mesh(geometry, material);
 }
 
@@ -61,7 +65,7 @@ export class EnemyView {
       seen.add(enemy.id);
       let view = this.views.get(enemy.id);
       if (view === undefined) {
-        view = { mesh: createEnemyMesh(), phase: Math.random() * Math.PI * 2 };
+        view = { mesh: createEnemyMesh(enemy.type), phase: Math.random() * Math.PI * 2 };
         this.group.add(view.mesh);
         this.views.set(enemy.id, view);
       }

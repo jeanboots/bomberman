@@ -22,7 +22,8 @@ export class BombSystem {
    * ne peuvent pas y être posées. BM-08/BM-10 brancheront leurs entités ici.
    */
   private readonly occupiedTiles = new Set<string>();
-  private maxBombs = INITIAL_MAX_BOMBS;
+  /** Limite de bombes actives — source de vérité : `Player.stats` (synchronisée par `PickupSystem`, BM-07). */
+  private bombLimit = INITIAL_MAX_BOMBS;
 
   constructor(private readonly map: MapSystem) {}
 
@@ -38,7 +39,12 @@ export class BombSystem {
 
   /** Limite de bombes actives — synchronisée par `PickupSystem` (BM-07). */
   setMaxBombs(n: number): void {
-    this.maxBombs = Math.max(0, n);
+    this.bombLimit = Math.max(0, n);
+  }
+
+  /** Limite de bombes actives courante — lue par le HUD (BM-14). */
+  get maxBombs(): number {
+    return this.bombLimit;
   }
 
   /** Retire toutes les bombes et occupations (chargement d'un nouveau niveau, BM-12). */
@@ -52,7 +58,8 @@ export class BombSystem {
    * adjacente dans la direction visée (`aim`) si elle est posable, sinon la
    * case du joueur (fallback). Retourne `false` si refusée : limite de bombes
    * actives atteinte (rien ne se passe alors, fallback compris), ou tuile
-   * cible occupée (mur / bloc, bombe, ennemi, item).
+   * cible occupée (mur / bloc, bombe, ennemi, item). Émet `bomb:placed` sur le
+   * bus quand la bombe est posée (hook HUD, BM-14).
    */
   placeBomb(playerX: number, playerY: number, aim: Direction | null): boolean {
     if (this.bombs.size >= this.maxBombs) return false;
@@ -74,6 +81,7 @@ export class BombSystem {
     if (!this.isPlaceableAt(x, y)) return false;
 
     this.bombs.add(new Bomb(x, y));
+    bus.emit('bomb:placed', { x, y });
     return true;
   }
 
@@ -99,11 +107,17 @@ export class BombSystem {
   removeBomb(x: number, y: number): Bomb | null {
     for (const bomb of this.bombs) {
       if (bomb.x === x && bomb.y === y) {
-        this.bombs.delete(bomb);
+        this.deleteBomb(bomb);
         return bomb;
       }
     }
     return null;
+  }
+
+  /** Retire une bombe du jeu et émet `bomb:removed` (hook HUD, BM-14). */
+  private deleteBomb(bomb: Bomb): void {
+    this.bombs.delete(bomb);
+    bus.emit('bomb:removed', { x: bomb.x, y: bomb.y });
   }
 
   /** La tuile est-elle occupée par une bombe ou un autre système (ennemi, item) ? */
@@ -126,13 +140,13 @@ export class BombSystem {
 
   /**
    * Avance le décompte des bombes ; celles qui arrivent à échéance sont retirées
-   * et émettent `bomb:exploded` (hook BM-05).
+   * (`bomb:removed`, BM-14) et émettent `bomb:exploded` (hook BM-05).
    */
   update(dt: number): void {
     for (const bomb of [...this.bombs]) {
       bomb.update(dt);
       if (bomb.isReadyToExplode) {
-        this.bombs.delete(bomb);
+        this.deleteBomb(bomb);
         bus.emit('bomb:exploded', { x: bomb.x, y: bomb.y });
       }
     }

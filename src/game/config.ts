@@ -14,6 +14,12 @@ export const PLAYER_SPEED = 4;
 /** Vitesse des ennemis en tuiles par seconde (~2.5 tiles/s, plus lent que le joueur). */
 export const ENEMY_SPEED = 2.5;
 
+/** Vitesse du Chaser en tuiles par seconde (BM-09) : légèrement inférieure à la vitesse de base du joueur — rattrapable mais fuyable. */
+export const CHASER_SPEED = 3.5;
+
+/** Intervalle de recalcul du pathfinding du Chaser, en secondes (BM-09). */
+export const CHASER_PATH_RECALC_INTERVAL = 0.5;
+
 /** Tuile de départ du joueur : coin bas-gauche, comme dans le Bomberman original. */
 export const PLAYER_SPAWN_X = 1;
 export const PLAYER_SPAWN_Y = GRID_HEIGHT - 2;
@@ -41,6 +47,21 @@ export const CHAIN_EXPLOSION_DELAY = 0.3;
 
 /** Durée de l'animation d'ouverture de la porte, en secondes (BM-11). */
 export const DOOR_OPEN_DURATION = 1;
+
+/** Vies du joueur au départ (BM-10). */
+export const PLAYER_LIVES = 3;
+
+/** Durée de l'animation de mort du joueur, en secondes (BM-10). */
+export const DEATH_ANIMATION_DURATION = 0.5;
+
+/** Délai entre la mort et le respawn au point de départ, en secondes (BM-10). */
+export const RESPAWN_DELAY = 1;
+
+/** Durée de l'invincibilité après un respawn, en secondes — clignotement (BM-10). */
+export const INVINCIBILITY_DURATION = 2;
+
+/** Points gagnés en tuant un ennemi (BM-10). */
+export const ENEMY_KILL_SCORE = 100;
 
 /**
  * Durée d'une phase de fondu de transition (sortie OU entrée), en secondes (BM-12) :

@@ -32,6 +32,8 @@
         font-family: 'Courier New', monospace;
         color: #ffffff;
         user-select: none;
+        /* Overlay informatif (BM-14) : ne bloque ni la vue, ni les entrées. */
+        pointer-events: none;
       }
 
       .hud-title {
@@ -45,9 +47,39 @@
         opacity: 0.85;
       }
 
+      .hud-score {
+        font-size: 14px;
+        letter-spacing: 1px;
+      }
+
+      /* Bombes actives/max (BM-14) — doré, comme la mèche des bombes. */
+      .hud-bombs {
+        font-size: 14px;
+        color: #d4af37;
+        letter-spacing: 1px;
+      }
+
+      .hud-lives {
+        font-size: 14px;
+        color: #e74c3c;
+        letter-spacing: 2px;
+      }
+
       .hud-level {
         font-size: 14px;
         opacity: 0.85;
+      }
+
+      /* Indicateur de mute (BM-15) — barré quand le son est coupé. */
+      .hud-mute {
+        font-size: 14px;
+        opacity: 0.85;
+        letter-spacing: 1px;
+      }
+
+      .hud-mute-off {
+        opacity: 0.4;
+        text-decoration: line-through;
       }
 
       /* Voile de fondu noir entre les niveaux (BM-12) — opacité pilotée par le JS. */
@@ -58,6 +90,50 @@
         opacity: 0;
         pointer-events: none;
         z-index: 10;
+      }
+
+      /* Écrans du jeu (BM-13) — overlays plein écran : menu, pause, game over, victoire. */
+      .screen {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+        align-items: center;
+        justify-content: center;
+        background: rgba(30, 34, 43, 0.85);
+        font-family: 'Courier New', monospace;
+        color: #ffffff;
+        text-align: center;
+        user-select: none;
+        z-index: 20;
+      }
+
+      .screen.hidden {
+        display: none;
+      }
+
+      .screen-title {
+        font-size: 56px;
+        font-weight: bold;
+        letter-spacing: 10px;
+        color: #ffd23f;
+      }
+
+      .screen-score {
+        font-size: 24px;
+        letter-spacing: 3px;
+      }
+
+      .screen-subtitle {
+        font-size: 18px;
+        letter-spacing: 1px;
+        opacity: 0.9;
+      }
+
+      .screen-hint {
+        font-size: 13px;
+        opacity: 0.6;
       }
     </style>
   </head>

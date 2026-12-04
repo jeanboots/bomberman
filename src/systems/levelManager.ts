@@ -103,6 +103,16 @@ export class LevelManager {
   }
 
   /**
+   * Rejoue depuis le premier niveau (BM-13) : index remis à 0, phase
+   * `playing`, compteur de fondu à zéro. L'appelant recharge le monde.
+   */
+  reset(): void {
+    this.currentIndex = 0;
+    this.currentPhase = 'playing';
+    this.fadeElapsed = 0;
+  }
+
+  /**
    * Le joueur a traversé la porte ouverte : démarre le fondu de sortie.
    * Ignoré hors phase `playing` (une seule transition à la fois).
    */

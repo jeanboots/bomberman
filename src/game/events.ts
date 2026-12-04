@@ -9,6 +9,10 @@ import type { ItemType } from '../entities/item';
 export interface GameEventMap {
   /** Une bombe a atteint la fin de son délai — `ExplosionSystem` (BM-05) calcule alors la portée. */
   'bomb:exploded': { x: number; y: number };
+  /** Une bombe est posée sur la tuile (x, y) — hook HUD pour le compteur de bombes actives (BM-14). */
+  'bomb:placed': { x: number; y: number };
+  /** Une bombe est retirée du jeu (fin de délai ou réaction en chaîne) — hook HUD pour le compteur de bombes actives (BM-14). */
+  'bomb:removed': { x: number; y: number };
   /** Une explosion démarre en (x, y) ; sa zone de dégâts est dans `ExplosionSystem.activeExplosions`. */
   'explosion:start': { x: number; y: number };
   /** Un bloc vient d'être détruit par une explosion (`type` = DESTRUCTIBLE ou KEY_BLOCK). */
@@ -29,8 +33,14 @@ export interface GameEventMap {
    * reste gelé sur écran noir.
    */
   'game:victory': { level: number };
-  /** Un ennemi a été tué par une explosion (`x, y` = tuile de sa mort) — le score sera branché dessus. */
+  /** Un ennemi a été tué par une explosion (`x, y` = tuile de sa mort) — consommé par `CombatSystem` (BM-10). */
   'enemy:killed': { x: number; y: number };
+  /** Le joueur est touché (explosion ou contact ennemi) : animation de mort puis respawn (BM-10). */
+  'player:died': { x: number; y: number };
+  /** Le score a changé — payload = nouveau score total (BM-10, hook HUD / audio). */
+  'score:changed': { score: number };
+  /** Plus aucune vie : le jeu est figé (hook BM-13) (BM-10). */
+  'game:over': { score: number };
 }
 
 type Listener<T> = (payload: T) => void;

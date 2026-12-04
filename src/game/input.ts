@@ -28,6 +28,10 @@ const KEY_DIRECTIONS: Record<string, Direction> = {
  * Pose de bombe (BM-19) : maintenir Espace entre en état de visée — le joueur
  * est gelé et les touches de direction ne servent qu'à viser. C'est au
  * **relâchement** d'Espace que la bombe est posée, pas à l'appui.
+ *
+ * États du jeu (BM-13) : Entrée démarre / relance la partie (edge-triggered),
+ * P bascule la pause (edge-triggered). Mute (BM-15) : M bascule le son
+ * (edge-triggered, persisté en localStorage par `AudioSystem`).
  */
 export class KeyboardInput {
   /** Codes des touches maintenues, dans l'ordre de pression. */
@@ -40,6 +44,12 @@ export class KeyboardInput {
   private spacePressed = false;
   /** Espace relâché depuis la dernière frame (edge-triggered : une bombe par relâchement). */
   private bombReleased = false;
+  /** Entrée pressée depuis la dernière frame (edge-triggered, BM-13). */
+  private enterPressed = false;
+  /** P pressé depuis la dernière frame (edge-triggered, BM-13). */
+  private pausePressed = false;
+  /** M pressé depuis la dernière frame (edge-triggered, mute BM-15). */
+  private mutePressed = false;
 
   constructor(private readonly target: Window) {
     target.addEventListener('keydown', this.onKeyDown);
@@ -77,6 +87,27 @@ export class KeyboardInput {
     return released;
   }
 
+  /** Consomme l'appui d'Entrée (à appeler chaque frame, une seule fois) — BM-13. */
+  consumeEnterPress(): boolean {
+    const pressed = this.enterPressed;
+    this.enterPressed = false;
+    return pressed;
+  }
+
+  /** Consomme l'appui de P (à appeler chaque frame, une seule fois) — BM-13. */
+  consumePausePress(): boolean {
+    const pressed = this.pausePressed;
+    this.pausePressed = false;
+    return pressed;
+  }
+
+  /** Consomme l'appui de M (à appeler chaque frame, une seule fois) — mute, BM-15. */
+  consumeMutePress(): boolean {
+    const pressed = this.mutePressed;
+    this.mutePressed = false;
+    return pressed;
+  }
+
   dispose(): void {
     this.target.removeEventListener('keydown', this.onKeyDown);
     this.target.removeEventListener('keyup', this.onKeyUp);
@@ -91,6 +122,20 @@ export class KeyboardInput {
         this.aim = null; // un nouvel appui repart sur une visée vierge
         this.spacePressed = true;
       }
+      return;
+    }
+    // États du jeu (BM-13) : Entrée (démarre / rejoue) et P (pause), edge-triggered.
+    if (event.code === 'Enter' || event.code === 'NumpadEnter') {
+      if (!event.repeat) this.enterPressed = true;
+      return;
+    }
+    if (event.code === 'KeyP') {
+      if (!event.repeat) this.pausePressed = true;
+      return;
+    }
+    // Mute (BM-15) : M bascule le son, edge-triggered.
+    if (event.code === 'KeyM') {
+      if (!event.repeat) this.mutePressed = true;
       return;
     }
     if (!(event.code in KEY_DIRECTIONS)) return;
@@ -119,5 +164,8 @@ export class KeyboardInput {
     this.aim = null;
     this.spacePressed = false;
     this.bombReleased = false;
+    this.enterPressed = false;
+    this.pausePressed = false;
+    this.mutePressed = false;
   };
 }
