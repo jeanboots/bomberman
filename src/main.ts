@@ -34,8 +34,8 @@ function main(): void {
   const state = createInitialState();
 
   // Progression de niveaux (BM-12) : les 3 niveaux, difficulté croissante.
-  // Les spawns d'ennemis sont déclarés dans le JSON ; l'IA Patrol est implémentée
-  // (BM-08), le Chaser arrive avec BM-10.
+  // Les spawns d'ennemis sont déclarés dans le JSON ; l'IA Patrol (BM-08) et
+  // le Chaser qui poursuit le joueur (BM-09) sont implémentés.
   const levels = [parseLevel(level1Data), parseLevel(level2Data), parseLevel(level3Data)];
   const levelManager = new LevelManager(levels);
   let levelData = levelManager.current;
@@ -49,14 +49,16 @@ function main(): void {
   const bombs = new BombSystem(map);
   // Explosions (BM-05) : portée + réactions en chaîne, branchées sur `bomb:exploded`.
   const explosions = new ExplosionSystem(map, bombs);
-  // Ennemis (BM-08) : patrouille + mort par explosion. Leur tuile ancrée est
-  // déclarée à BombSystem : elle bloque le joueur et le placement de bombes.
-  // Réinstancié sur `level:change` (BM-12) avec les spawns du nouveau niveau.
-  let enemies = new EnemySystem(levelData, map, bombs, explosions);
+  // Joueur créé avant les ennemis : le Chaser (BM-09) lit sa tuile pour la poursuite.
+  const player = new Player(PLAYER_SPAWN_X, PLAYER_SPAWN_Y, map, (x, y) => bombs.isTileOccupied(x, y));
+  // Ennemis (BM-08/BM-09) : Patrol (patrouille) + Chaser (poursuite du joueur),
+  // mort par explosion. Leur tuile ancrée est déclarée à BombSystem : elle bloque
+  // le joueur et le placement de bombes. Réinstancié sur `level:change` (BM-12)
+  // avec les spawns du nouveau niveau.
+  let enemies = new EnemySystem(levelData, map, bombs, explosions, () => player.tilePos);
   // Items au sol (BM-06) : drop des blocs détruits — power-up aléatoire (25%)
   // sur un DESTRUCTIBLE, clé TOUJOURS sur un KEY_BLOCK. Branché sur `tile:destroyed`.
   const items = new ItemSystem();
-  const player = new Player(PLAYER_SPAWN_X, PLAYER_SPAWN_Y, map, (x, y) => bombs.isTileOccupied(x, y));
   // Porte + clé (BM-11) : la clé du KEY_BLOCK ouvre la porte de sortie. La clé
   // est ramassée quand le joueur passe dessus ; après l'animation d'ouverture
   // (1s), la tuile DOOR devient traversable.
@@ -104,9 +106,9 @@ function main(): void {
     // des bombes/explosions synchronisées.
     pickups.reset();
     player.respawn(PLAYER_SPAWN_X, PLAYER_SPAWN_Y);
-    // Ennemis (BM-08) : réinstanciés sur les spawns du nouveau niveau — les
-    // ancres de l'ancienne génération ont été effacées par `bombs.clear()`.
-    enemies = new EnemySystem(level, map, bombs, explosions);
+    // Ennemis (BM-08/BM-09) : réinstanciés sur les spawns du nouveau niveau —
+    // les ancres de l'ancienne génération ont été effacées par `bombs.clear()`.
+    enemies = new EnemySystem(level, map, bombs, explosions, () => player.tilePos);
     // La porte peut être ailleurs : on reconstruit sa vue sur la nouvelle tuile.
     doorView.dispose();
     renderer.scene.remove(doorView.group);
@@ -154,7 +156,7 @@ function main(): void {
       // et durée de vie des explosions actives.
       bombs.update(dt);
       explosions.update(dt);
-      // Ennemis (BM-08) : mort par explosion, puis patrouille.
+      // Ennemis (BM-08/BM-09) : mort par explosion, puis IA (patrouille / poursuite).
       enemies.update(dt);
       // Clé + porte (BM-11) : ramassage de la clé, animation d'ouverture.
       // AVANT `pickups.update` : les deux systèmes consomment les items de la

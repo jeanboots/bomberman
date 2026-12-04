@@ -1,4 +1,5 @@
 import { Enemy } from '../entities/enemy';
+import { Chaser } from '../entities/chaser';
 import type { GridPosition } from '../entities/entity';
 import type { LevelData } from '../levels/level';
 import { bus } from '../game/events';
@@ -9,7 +10,8 @@ import type { MapSystem } from './map';
 /**
  * Système d'ennemis — logique pure TypeScript (testable, sans Three.js).
  *
- * Crée les ennemis aux positions définies dans les données de niveau et gère
+ * Crée les ennemis aux positions définies dans les données de niveau selon
+ * leur type (BM-08 : Patrol ; BM-09 : Chaser, qui poursuit le joueur) et gère
  * leur vie : un ennemi dont la tuile est touchée par une explosion active
  * disparaît et émet `enemy:killed` (le score sera branché dessus plus tard).
  *
@@ -29,9 +31,17 @@ export class EnemySystem {
     map: MapSystem,
     private readonly bombs: BombSystem,
     private readonly explosions: ExplosionSystem,
+    /** Tuile courante du joueur — cible de poursuite des Chasers (BM-09). */
+    private readonly playerTile: () => GridPosition,
   ) {
     for (const spawn of levelData.enemies ?? []) {
-      const enemy = new Enemy(spawn.x, spawn.y, map, (x, y) => this.isBlockedForEnemy(x, y, enemy));
+      // Le fournisseur de tuiles bloquées exclut l'ennemi lui-même : la
+      // closure lit `enemy` à l'appel (après construction), pas à la création.
+      const blocked = (x: number, y: number) => this.isBlockedForEnemy(x, y, enemy);
+      const enemy: Enemy =
+        spawn.type === 'CHASER'
+          ? new Chaser(spawn.x, spawn.y, map, blocked, this.playerTile)
+          : new Enemy(spawn.x, spawn.y, map, blocked);
       this.enemies.add(enemy);
       this.setAnchor(enemy, { x: spawn.x, y: spawn.y });
     }

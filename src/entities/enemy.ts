@@ -2,6 +2,7 @@ import { Entity } from './entity';
 import type { GridPosition } from './entity';
 import type { MapSystem } from '../systems/map';
 import type { Direction } from '../game/input';
+import type { EnemyType } from '../levels/level';
 import { ENEMY_SPEED } from '../game/config';
 
 /**
@@ -35,12 +36,14 @@ let nextEnemyId = 1;
  *
  * Classe de base réutilisable par les autres types d'ennemis (BM-09 et
  * suivants) : le déplacement en grille est hérité, l'IA se surcharge via
- * `decideDirection`. Le rendu est fait par la couche `src/render/` à partir
- * de cet état.
+ * `decideDirection`, la vitesse via le getter `speed`. Le rendu est fait par
+ * la couche `src/render/` à partir de cet état.
  */
 export class Enemy extends Entity {
   /** Identifiant unique — sert au rendu pour suivre le mesh d'une frame à l'autre. */
   readonly id: number;
+  /** Type d'IA de l'ennemi (déclaré dans les données du niveau, BM-08/BM-09). */
+  readonly type: EnemyType = 'PATROL';
 
   /** Tuile de départ du déplacement en cours (coordonnées entières). */
   private fromX: number;
@@ -58,8 +61,8 @@ export class Enemy extends Entity {
   constructor(
     spawnX: number,
     spawnY: number,
-    private readonly map: MapSystem,
-    private readonly entityBlocked: EnemyBlockedProvider | null = null,
+    protected readonly map: MapSystem,
+    protected readonly entityBlocked: EnemyBlockedProvider | null = null,
     /** Générateur aléatoire [0..1) — injectable pour des tests déterministes. */
     private readonly random: () => number = Math.random,
   ) {
@@ -90,6 +93,11 @@ export class Enemy extends Entity {
     return { x: this.toX, y: this.toY };
   }
 
+  /** Vitesse en tuiles par seconde — surchargée par les ennemis plus rapides (BM-09). */
+  protected get speed(): number {
+    return ENEMY_SPEED;
+  }
+
   /** Fait avancer l'ennemi de `dt` secondes. */
   update(dt: number): void {
     // Au repos : choisir la direction du prochain déplacement (patrouille) et
@@ -100,7 +108,7 @@ export class Enemy extends Entity {
     // tuile cible ; le pas suivant démarre dès la frame suivante (déplacement
     // continu, comme le joueur).
     if (this.moving) {
-      this.progress += dt * ENEMY_SPEED;
+      this.progress += dt * this.speed;
       if (this.progress >= 1 - PROGRESS_EPSILON) {
         this.fromX = this.toX;
         this.fromY = this.toY;
@@ -141,12 +149,12 @@ export class Enemy extends Entity {
   }
 
   /** La case (x, y) est-elle accessible ? (hors limites / mur / entité → non) */
-  private canEnter(x: number, y: number): boolean {
+  protected canEnter(x: number, y: number): boolean {
     return !this.map.isBlockedAt(x, y) && !this.entityBlocked?.(x, y);
   }
 
   /** Lance un déplacement vers la tuile dans `direction` (à appeler au repos). */
-  private startMove(direction: Direction): void {
+  protected startMove(direction: Direction): void {
     this.fromX = this.toX;
     this.fromY = this.toY;
     this.toX += direction.x;
