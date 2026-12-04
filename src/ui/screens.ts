@@ -11,26 +11,47 @@ const SCREEN_BY_PHASE: Partial<Record<GamePhase, ScreenId>> = {
   victory: 'victory',
 };
 
+/** Options de construction des écrans. */
+export interface GameScreensOptions {
+  /**
+   * Appareil tactile (BM-20) : les sous-titres indiquent alors la commande au
+   * doigt — touche l'écran pour démarrer / rejouer, bouton pause pour reprendre.
+   */
+  touch?: boolean;
+}
+
 /**
  * Écrans du jeu en overlay HTML/CSS (BM-13) — DOM uniquement, pas de Three.js.
  *
  * Quatre écrans : titre (« Appuie sur Entrée »), pause (touche P), game over
  * (score + « Entrée pour rejouer ») et victoire (score final). Un seul est
  * visible à la fois ; `show()` masque les autres, `setScore()` met à jour le
- * score affiché sur les écrans de fin de partie.
+ * score affiché sur les écrans de fin de partie. Sur un appareil tactile
+ * (BM-20), les sous-titres sont adaptés aux contrôles au doigt.
  */
 export class GameScreens {
   private readonly screens = new Map<ScreenId, HTMLDivElement>();
   /** Affichages du score (écrans game over / victoire). */
   private readonly scoreEls: HTMLDivElement[] = [];
 
-  constructor(container: HTMLElement) {
-    const menu = this.createScreen('BOMBERMAN', 'Appuie sur Entrée', {
-      hint: 'ZQSD / Flèches : bouger · Espace : bombe · P : pause · M : son',
+  constructor(container: HTMLElement, options?: GameScreensOptions) {
+    const touch = options?.touch ?? false;
+    const menu = this.createScreen('BOMBERMAN', touch ? 'Touche l’écran pour jouer' : 'Appuie sur Entrée', {
+      hint: touch
+        ? 'Croix directionnelle : bouger · Bouton 💣 : bombe · ⏸ : pause'
+        : 'ZQSD / Flèches : bouger · Espace : bombe · P : pause · M : son',
     });
-    const pause = this.createScreen('PAUSE', 'Appuie sur P pour reprendre');
-    const gameOver = this.createScreen('GAME OVER', 'Appuie sur Entrée pour rejouer', { score: true });
-    const victory = this.createScreen('VICTOIRE', 'Appuie sur Entrée pour rejouer', { score: true });
+    const pause = this.createScreen('PAUSE', touch ? 'Touche le bouton ⏸ pour reprendre' : 'Appuie sur P pour reprendre');
+    const gameOver = this.createScreen(
+      'GAME OVER',
+      touch ? 'Touche l’écran pour rejouer' : 'Appuie sur Entrée pour rejouer',
+      { score: true },
+    );
+    const victory = this.createScreen(
+      'VICTOIRE',
+      touch ? 'Touche l’écran pour rejouer' : 'Appuie sur Entrée pour rejouer',
+      { score: true },
+    );
 
     this.screens.set('menu', menu);
     this.screens.set('pause', pause);

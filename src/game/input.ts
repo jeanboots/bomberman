@@ -22,6 +22,33 @@ const KEY_DIRECTIONS: Record<string, Direction> = {
 };
 
 /**
+ * Interface commune aux sources d'entrée (BM-20) : le clavier et les contrôles
+ * tactiles. Chaque source est autonome ; `MergedInput` en agrège plusieurs pour
+ * qu'elles coexistent. Les méthodes `consume*` sont edge-triggered : à appeler
+ * chaque frame, une seule fois — elles renvoient l'appui survenu depuis la
+ * frame précédente et le consomment.
+ */
+export interface GameInput {
+  /** Direction demandée (dernière action pressée), ou `null` si aucune. */
+  readonly direction: Direction | null;
+  /** `true` pendant que la bombe est maintenue (état de visée, BM-19). */
+  readonly isAiming: boolean;
+  /** Visée en cours : dernière direction pressée pendant le maintien, ou `null`. */
+  readonly aimDirection: Direction | null;
+  /** Consomme l'appui « bombe » (à appeler chaque frame, une seule fois). */
+  consumeSpacePress(): boolean;
+  /** Consomme le relâchement « bombe » : c'est au relâchement que la bombe est posée (BM-19). */
+  consumeBombRelease(): boolean;
+  /** Consomme l'appui « entrer » — démarre / rejoue la partie (edge-triggered, BM-13). */
+  consumeEnterPress(): boolean;
+  /** Consomme l'appui « pause » — bascule la pause (edge-triggered, BM-13). */
+  consumePausePress(): boolean;
+  /** Consomme l'appui « mute » — bascule le son (edge-triggered, BM-15). */
+  consumeMutePress(): boolean;
+  dispose(): void;
+}
+
+/**
  * Capture du clavier (TS pur + DOM, pas de Three.js). La dernière touche pressée
  * définit la direction active ; relâcher toutes les touches la remet à `null`.
  *
@@ -33,7 +60,7 @@ const KEY_DIRECTIONS: Record<string, Direction> = {
  * P bascule la pause (edge-triggered). Mute (BM-15) : M bascule le son
  * (edge-triggered, persisté en localStorage par `AudioSystem`).
  */
-export class KeyboardInput {
+export class KeyboardInput implements GameInput {
   /** Codes des touches maintenues, dans l'ordre de pression. */
   private readonly heldKeys: string[] = [];
   /** Espace maintenu (état de visée, BM-19). */
@@ -168,4 +195,72 @@ export class KeyboardInput {
     this.pausePressed = false;
     this.mutePressed = false;
   };
+}
+
+/**
+ * Agrège plusieurs sources d'entrée (BM-20) : le clavier et, sur un appareil
+ * tactile, les contrôles tactiles — les deux peuvent coexister. La première
+ * source active dans l'ordre de la liste l'emporte pour la direction et la
+ * visée ; les appuis edge-triggered sont fusionnés par OU logique.
+ *
+ * Chaque `consume*` interroge **toutes** les sources (pas de court-circuit) :
+ * il faut consommer l'appui de chaque source, sinon il « traverserait » vers la
+ * frame suivante.
+ */
+export class MergedInput implements GameInput {
+  constructor(private readonly sources: readonly GameInput[]) {}
+
+  get direction(): Direction | null {
+    for (const source of this.sources) {
+      const dir = source.direction;
+      if (dir !== null) return dir;
+    }
+    return null;
+  }
+
+  get isAiming(): boolean {
+    return this.sources.some((source) => source.isAiming);
+  }
+
+  get aimDirection(): Direction | null {
+    for (const source of this.sources) {
+      const aim = source.aimDirection;
+      if (aim !== null) return aim;
+    }
+    return null;
+  }
+
+  consumeSpacePress(): boolean {
+    let pressed = false;
+    for (const source of this.sources) pressed ||= source.consumeSpacePress();
+    return pressed;
+  }
+
+  consumeBombRelease(): boolean {
+    let released = false;
+    for (const source of this.sources) released ||= source.consumeBombRelease();
+    return released;
+  }
+
+  consumeEnterPress(): boolean {
+    let pressed = false;
+    for (const source of this.sources) pressed ||= source.consumeEnterPress();
+    return pressed;
+  }
+
+  consumePausePress(): boolean {
+    let pressed = false;
+    for (const source of this.sources) pressed ||= source.consumePausePress();
+    return pressed;
+  }
+
+  consumeMutePress(): boolean {
+    let pressed = false;
+    for (const source of this.sources) pressed ||= source.consumeMutePress();
+    return pressed;
+  }
+
+  dispose(): void {
+    for (const source of this.sources) source.dispose();
+  }
 }
