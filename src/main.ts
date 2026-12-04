@@ -22,6 +22,7 @@ import { ItemSystem } from './systems/items';
 import { DoorSystem } from './systems/door';
 import { PickupSystem } from './systems/pickup';
 import { LevelManager } from './systems/levelManager';
+import { AudioSystem } from './systems/audio';
 import { Hud } from './ui/hud';
 import { EnemyView } from './render/enemy';
 import { FadeOverlay } from './ui/fade';
@@ -82,6 +83,9 @@ function main(): void {
   // avec le clavier. Sur un desktop sans tactile, rien ne change.
   const touch = isTouchDevice() ? new TouchControls(document.body) : null;
   const input: GameInput = touch !== null ? new MergedInput([keyboard, touch]) : keyboard;
+  // Audio (BM-15) : SFX + musique de fond synthétisés en WebAudio. L'`AudioContext`
+  // n'est créée qu'à la première interaction utilisateur (politique autoplay).
+  const audio = new AudioSystem();
 
   // Rendu (Three.js) + interface (DOM)
   const renderer = new GameRenderer(container);
@@ -107,6 +111,8 @@ function main(): void {
   hud.setScore(state.score);
   hud.setBombs(bombs.bombCount, bombs.maxBombs);
   hud.setLives(state.lives);
+  // Mute (BM-15) : persisté en localStorage, restauré au démarrage.
+  hud.setMuted(audio.muted);
   // Voile de fondu noir entre les niveaux (BM-12).
   const fade = new FadeOverlay(document.body);
 
@@ -242,6 +248,19 @@ function main(): void {
     if (type === 'BOMB_PLUS') hud.setBombs(bombs.bombCount, bombs.maxBombs);
   });
 
+  // SFX (BM-15) : chaque événement du bus déclenche un son synthétisé.
+  bus.on('bomb:placed', () => audio.playSfx('bomb-placed'));
+  // Une détonation par explosion, réactions en chaîne comprises (`explosion:start`).
+  bus.on('explosion:start', () => audio.playSfx('explosion'));
+  bus.on('item:picked', () => audio.playSfx('item-picked'));
+  // Clé ramassée (BM-11) : la porte commence à s'ouvrir — carillon + clac.
+  bus.on('key:picked', () => audio.playSfx('door-opened'));
+  bus.on('player:died', () => audio.playSfx('player-died'));
+  bus.on('level:change', () => audio.playSfx('level-transition'));
+  // Jingles de fin de partie (BM-13) : la musique s'arrête, le jingle joue.
+  bus.on('game:over', () => audio.playSfx('game-over'));
+  bus.on('game:victory', () => audio.playSfx('victory'));
+
   window.addEventListener('resize', () => {
     renderer.resize(window.innerWidth, window.innerHeight);
   });
@@ -260,6 +279,13 @@ function main(): void {
       const pausePressed = input.consumePausePress();
       const spacePressed = input.consumeSpacePress();
       const bombReleased = input.consumeBombRelease();
+
+      // Mute (BM-15) : M bascule le son dans tous les états ; l'indicateur du
+      // HUD est mis à jour avec l'état résultant.
+      if (input.consumeMutePress()) hud.setMuted(audio.toggleMute());
+      // Audio (BM-15) : la musique ne joue qu'en phase `playing` ; le
+      // séquenceur avance sur l'horloge WebAudio, pas sur `dt`.
+      audio.update(machine.current);
 
       // États du jeu (BM-13) : le monde est gelé hors de la phase `playing`.
       switch (machine.current) {

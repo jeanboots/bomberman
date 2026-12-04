@@ -18,6 +18,7 @@ export class Hud {
   private readonly scoreEl: HTMLSpanElement;
   private readonly bombsEl: HTMLSpanElement;
   private readonly livesEl: HTMLSpanElement;
+  private readonly muteEl: HTMLSpanElement;
 
   constructor(container: HTMLElement) {
     this.root = document.createElement('div');
@@ -50,7 +51,13 @@ export class Hud {
     this.livesEl.className = 'hud-lives';
     this.livesEl.textContent = '♥'.repeat(PLAYER_LIVES);
 
-    this.root.append(title, this.levelEl, this.timeEl, this.scoreEl, this.bombsEl, this.livesEl);
+    // Indicateur de mute (BM-15) — synchronisé au démarrage via `setMuted`
+    // (état persisté en localStorage par `AudioSystem`).
+    this.muteEl = document.createElement('span');
+    this.muteEl.className = 'hud-mute';
+    this.muteEl.textContent = 'SON ON';
+
+    this.root.append(title, this.levelEl, this.timeEl, this.scoreEl, this.bombsEl, this.livesEl, this.muteEl);
     container.appendChild(this.root);
   }
 
@@ -72,6 +79,12 @@ export class Hud {
   /** Affiche les vies restantes en cœurs — mises à jour sur `player:died` (BM-14). */
   setLives(lives: number): void {
     this.livesEl.textContent = '♥'.repeat(Math.max(0, lives));
+  }
+
+  /** Indicateur de mute (BM-15) — basculé à chaque appui sur M. */
+  setMuted(muted: boolean): void {
+    this.muteEl.textContent = muted ? 'SON OFF' : 'SON ON';
+    this.muteEl.classList.toggle('hud-mute-off', muted);
   }
 
   /** Mise à jour par frame : temps écoulé (seule valeur qui change chaque frame). */

@@ -39,7 +39,7 @@ export class GameScreens {
     const menu = this.createScreen('BOMBERMAN', touch ? 'Touche l’écran pour jouer' : 'Appuie sur Entrée', {
       hint: touch
         ? 'Croix directionnelle : bouger · Bouton 💣 : bombe · ⏸ : pause'
-        : 'ZQSD / Flèches : bouger · Espace : bombe · P : pause',
+        : 'ZQSD / Flèches : bouger · Espace : bombe · P : pause · M : son',
     });
     const pause = this.createScreen('PAUSE', touch ? 'Touche le bouton ⏸ pour reprendre' : 'Appuie sur P pour reprendre');
     const gameOver = this.createScreen(

@@ -219,6 +219,11 @@ export class TouchControls implements GameInput {
     return pressed;
   }
 
+  /** Mute (BM-15) : pas de bouton tactile — le son se mute au clavier (M). */
+  consumeMutePress(): boolean {
+    return false;
+  }
+
   /**
    * Pilote la visibilité des contrôles selon la phase du jeu (BM-20) : croix +
    * bombe en `playing`, bouton pause en `playing`/`paused`, couche de touche

@@ -43,6 +43,8 @@ export interface GameInput {
   consumeEnterPress(): boolean;
   /** Consomme l'appui « pause » — bascule la pause (edge-triggered, BM-13). */
   consumePausePress(): boolean;
+  /** Consomme l'appui « mute » — bascule le son (edge-triggered, BM-15). */
+  consumeMutePress(): boolean;
   dispose(): void;
 }
 
@@ -55,7 +57,8 @@ export interface GameInput {
  * **relâchement** d'Espace que la bombe est posée, pas à l'appui.
  *
  * États du jeu (BM-13) : Entrée démarre / relance la partie (edge-triggered),
- * P bascule la pause (edge-triggered).
+ * P bascule la pause (edge-triggered). Mute (BM-15) : M bascule le son
+ * (edge-triggered, persisté en localStorage par `AudioSystem`).
  */
 export class KeyboardInput implements GameInput {
   /** Codes des touches maintenues, dans l'ordre de pression. */
@@ -72,6 +75,8 @@ export class KeyboardInput implements GameInput {
   private enterPressed = false;
   /** P pressé depuis la dernière frame (edge-triggered, BM-13). */
   private pausePressed = false;
+  /** M pressé depuis la dernière frame (edge-triggered, mute BM-15). */
+  private mutePressed = false;
 
   constructor(private readonly target: Window) {
     target.addEventListener('keydown', this.onKeyDown);
@@ -123,6 +128,13 @@ export class KeyboardInput implements GameInput {
     return pressed;
   }
 
+  /** Consomme l'appui de M (à appeler chaque frame, une seule fois) — mute, BM-15. */
+  consumeMutePress(): boolean {
+    const pressed = this.mutePressed;
+    this.mutePressed = false;
+    return pressed;
+  }
+
   dispose(): void {
     this.target.removeEventListener('keydown', this.onKeyDown);
     this.target.removeEventListener('keyup', this.onKeyUp);
@@ -146,6 +158,11 @@ export class KeyboardInput implements GameInput {
     }
     if (event.code === 'KeyP') {
       if (!event.repeat) this.pausePressed = true;
+      return;
+    }
+    // Mute (BM-15) : M bascule le son, edge-triggered.
+    if (event.code === 'KeyM') {
+      if (!event.repeat) this.mutePressed = true;
       return;
     }
     if (!(event.code in KEY_DIRECTIONS)) return;
@@ -176,6 +193,7 @@ export class KeyboardInput implements GameInput {
     this.bombReleased = false;
     this.enterPressed = false;
     this.pausePressed = false;
+    this.mutePressed = false;
   };
 }
 
@@ -233,6 +251,12 @@ export class MergedInput implements GameInput {
   consumePausePress(): boolean {
     let pressed = false;
     for (const source of this.sources) pressed ||= source.consumePausePress();
+    return pressed;
+  }
+
+  consumeMutePress(): boolean {
+    let pressed = false;
+    for (const source of this.sources) pressed ||= source.consumeMutePress();
     return pressed;
   }
 
