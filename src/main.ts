@@ -91,6 +91,11 @@ function main(): void {
   renderer.addObject(doorView.group);
   const hud = new Hud(document.body);
   hud.setLevel(levelManager.levelNumber, levelManager.levelCount);
+  // BM-14 : état initial du HUD (score, bombes, vies) — mis à jour ensuite en
+  // temps réel via les événements du bus.
+  hud.setScore(state.score);
+  hud.setBombs(bombs.bombCount, bombs.maxBombs);
+  hud.setLives(state.lives);
   // Voile de fondu noir entre les niveaux (BM-12).
   const fade = new FadeOverlay(document.body);
 
@@ -109,6 +114,9 @@ function main(): void {
     // Power-ups réinitialisés (règle originale) : stats du joueur + limites
     // des bombes/explosions synchronisées.
     pickups.reset();
+    // BM-14 : compteur de bombes remis à 0/limite initiale (bombes effacées,
+    // BOMB_PLUS perdu).
+    hud.setBombs(bombs.bombCount, bombs.maxBombs);
     player.respawnAt(PLAYER_SPAWN_X, PLAYER_SPAWN_Y);
     // Ennemis (BM-08/BM-09) : réinstanciés sur les spawns du nouveau niveau —
     // les ancres de l'ancienne génération ont été effacées par `bombs.clear()`.
@@ -136,6 +144,28 @@ function main(): void {
   // Plus aucune vie (BM-10) : le jeu se fige — BM-13 branchera son écran dessus.
   bus.on('game:over', () => {
     state.status = 'game-over';
+  });
+
+  // BM-14 : le HUD se met à jour en temps réel via les événements du bus.
+  bus.on('score:changed', ({ score }) => {
+    hud.setScore(score);
+  });
+  // Vie perdue : `state.lives` a déjà été décrémenté par `CombatSystem`.
+  bus.on('player:died', () => {
+    hud.setLives(state.lives);
+  });
+  // Bombes posées / retirées (détonation ou réaction en chaîne) → compteur de
+  // bombes actives. Le compte est relu depuis `BombSystem` : toujours cohérent.
+  bus.on('bomb:placed', () => {
+    hud.setBombs(bombs.bombCount, bombs.maxBombs);
+  });
+  bus.on('bomb:removed', () => {
+    hud.setBombs(bombs.bombCount, bombs.maxBombs);
+  });
+  // BOMB_PLUS ramassé (BM-07) : la limite de bombes a déjà été appliquée à
+  // `BombSystem` avant l'émission de l'événement.
+  bus.on('item:picked', ({ type }) => {
+    if (type === 'BOMB_PLUS') hud.setBombs(bombs.bombCount, bombs.maxBombs);
   });
 
   window.addEventListener('resize', () => {
