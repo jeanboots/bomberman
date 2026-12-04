@@ -6,6 +6,7 @@ import type { GameState } from '../game/state';
 export class Hud {
   private readonly root: HTMLElement;
   private readonly timeEl: HTMLSpanElement;
+  private readonly levelEl: HTMLSpanElement;
   private readonly scoreEl: HTMLSpanElement;
   private readonly livesEl: HTMLSpanElement;
 
@@ -16,6 +17,10 @@ export class Hud {
     const title = document.createElement('span');
     title.className = 'hud-title';
     title.textContent = 'BOMBERMAN';
+
+    this.levelEl = document.createElement('span');
+    this.levelEl.className = 'hud-level';
+    this.levelEl.textContent = 'NIVEAU 1/1';
 
     this.timeEl = document.createElement('span');
     this.timeEl.className = 'hud-time';
@@ -30,8 +35,13 @@ export class Hud {
     this.livesEl.className = 'hud-lives';
     this.livesEl.textContent = '';
 
-    this.root.append(title, this.timeEl, this.scoreEl, this.livesEl);
+    this.root.append(title, this.levelEl, this.timeEl, this.scoreEl, this.livesEl);
     container.appendChild(this.root);
+  }
+
+  /** Affiche le niveau courant sur `total` (BM-12). */
+  setLevel(level: number, total: number): void {
+    this.levelEl.textContent = `NIVEAU ${level}/${total}`;
   }
 
   update(state: GameState): void {

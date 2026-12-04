@@ -159,7 +159,8 @@ export class Player extends Entity {
 
   /**
    * Téléporte le joueur sur la tuile (x, y) et l'y pose immobile — respawn
-   * après mort (BM-10). Les stats ne sont pas touchées.
+   * après mort (BM-10) et chargement d'un nouveau niveau (BM-12). Les stats ne
+   * sont pas touchées (gérées séparément par `PickupSystem.reset`).
    */
   respawnAt(x: number, y: number): void {
     this.fromX = x;

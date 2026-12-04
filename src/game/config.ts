@@ -56,3 +56,9 @@ export const INVINCIBILITY_DURATION = 2;
 
 /** Points gagnés en tuant un ennemi (BM-10). */
 export const ENEMY_KILL_SCORE = 100;
+
+/**
+ * Durée d'une phase de fondu de transition (sortie OU entrée), en secondes (BM-12) :
+ * la transition complète entre deux niveaux dure 2 × 0.25 = 0.5 s.
+ */
+export const LEVEL_FADE_DURATION = 0.25;

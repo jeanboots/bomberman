@@ -41,6 +41,12 @@ export class BombSystem {
     this.maxBombs = Math.max(0, n);
   }
 
+  /** Retire toutes les bombes et occupations (chargement d'un nouveau niveau, BM-12). */
+  clear(): void {
+    this.bombs.clear();
+    this.occupiedTiles.clear();
+  }
+
   /**
    * Pose une bombe au relâchement d'Espace (BM-19). Tuile cible : la case
    * adjacente dans la direction visée (`aim`) si elle est posable, sinon la

@@ -55,6 +55,21 @@
         color: #e74c3c;
         letter-spacing: 2px;
       }
+
+      .hud-level {
+        font-size: 14px;
+        opacity: 0.85;
+      }
+
+      /* Voile de fondu noir entre les niveaux (BM-12) — opacité pilotée par le JS. */
+      .fade-overlay {
+        position: fixed;
+        inset: 0;
+        background: #000000;
+        opacity: 0;
+        pointer-events: none;
+        z-index: 10;
+      }
     </style>
   </head>
   <body>

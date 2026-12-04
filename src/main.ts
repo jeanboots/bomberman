@@ -5,7 +5,7 @@ import { PLAYER_SPAWN_X, PLAYER_SPAWN_Y } from './game/config';
 import { bus } from './game/events';
 import { Player } from './entities/player';
 import { GameRenderer } from './render/renderer';
-import { buildLevel, removeTileMesh, tileWorldPosition } from './render/level';
+import { buildLevel, rebuildLevel, removeTileMesh, tileWorldPosition } from './render/level';
 import { applyPlayerCombatVisuals, createPlayerMesh, PLAYER_MESH_HEIGHT } from './render/player';
 import { BombView } from './render/bomb';
 import { ExplosionView } from './render/explosion';
@@ -19,9 +19,13 @@ import { CombatSystem } from './systems/combat';
 import { ItemSystem } from './systems/items';
 import { DoorSystem } from './systems/door';
 import { PickupSystem } from './systems/pickup';
+import { LevelManager } from './systems/levelManager';
 import { Hud } from './ui/hud';
 import { EnemyView } from './render/enemy';
+import { FadeOverlay } from './ui/fade';
 import level1Data from './levels/level1.json';
+import level2Data from './levels/level2.json';
+import level3Data from './levels/level3.json';
 
 function main(): void {
   const container = document.querySelector<HTMLDivElement>('#app');
@@ -30,8 +34,14 @@ function main(): void {
   // Logique (TS pur)
   const state = createInitialState();
 
+  // Progression de niveaux (BM-12) : les 3 niveaux, difficulté croissante.
+  // Les spawns d'ennemis sont déclarés dans le JSON ; l'IA Patrol est implémentée
+  // (BM-08), le Chaser arrive avec BM-10.
+  const levels = [parseLevel(level1Data), parseLevel(level2Data), parseLevel(level3Data)];
+  const levelManager = new LevelManager(levels);
+  let levelData = levelManager.current;
+
   // Carte : données JSON → validation typée → meshes 3D dans la scène.
-  const levelData = parseLevel(level1Data);
   const map = new MapSystem(levelData);
   const levelGroup = buildLevel(levelData);
 
@@ -42,7 +52,8 @@ function main(): void {
   const explosions = new ExplosionSystem(map, bombs);
   // Ennemis (BM-08) : patrouille + mort par explosion. Leur tuile ancrée est
   // déclarée à BombSystem : elle bloque le joueur et le placement de bombes.
-  const enemies = new EnemySystem(levelData, map, bombs, explosions);
+  // Réinstancié sur `level:change` (BM-12) avec les spawns du nouveau niveau.
+  let enemies = new EnemySystem(levelData, map, bombs, explosions);
   // Items au sol (BM-06) : drop des blocs détruits — power-up aléatoire (25%)
   // sur un DESTRUCTIBLE, clé TOUJOURS sur un KEY_BLOCK. Branché sur `tile:destroyed`.
   const items = new ItemSystem();
@@ -58,12 +69,55 @@ function main(): void {
   // mort + respawn, score des ennemis tués et fin de partie.
   const combat = new CombatSystem(state, player, enemies, explosions);
   const input = new KeyboardInput(window);
+
+  // Rendu (Three.js) + interface (DOM)
+  const renderer = new GameRenderer(container);
+  renderer.addObject(levelGroup);
   const playerMesh = createPlayerMesh();
+  renderer.addObject(playerMesh);
   const bombView = new BombView(levelData.width, levelData.height);
   const explosionView = new ExplosionView(levelData.width, levelData.height);
   const enemyView = new EnemyView(levelData.width, levelData.height);
   const itemView = new ItemView(levelData.width, levelData.height);
-  const doorView = new DoorView(levelData.width, levelData.height, door.doorPos);
+  // La position de la porte peut changer d'un niveau à l'autre : `doorView` est
+  // reconstruit sur `level:change` (BM-12).
+  let doorView = new DoorView(levelData.width, levelData.height, door.doorPos);
+  renderer.addObject(bombView.group);
+  renderer.addObject(explosionView.group);
+  renderer.addObject(enemyView.group);
+  renderer.addObject(itemView.group);
+  renderer.addObject(doorView.group);
+  const hud = new Hud(document.body);
+  hud.setLevel(levelManager.levelNumber, levelManager.levelCount);
+  // Voile de fondu noir entre les niveaux (BM-12).
+  const fade = new FadeOverlay(document.body);
+
+  // BM-12 : chargement du niveau suivant — émis par `LevelManager` quand le
+  // fondu de sortie est terminé. On recharge la carte et on réinitialise tous
+  // les systèmes (power-ups compris) ; le monde reste gelé pendant le fondu
+  // d'entrée qui se fait dessus.
+  bus.on('level:change', ({ level }) => {
+    levelData = level;
+    map.load(level);
+    rebuildLevel(levelGroup, level);
+    bombs.clear();
+    explosions.clear();
+    items.clear();
+    door.reset();
+    // Power-ups réinitialisés (règle originale) : stats du joueur + limites
+    // des bombes/explosions synchronisées.
+    pickups.reset();
+    player.respawnAt(PLAYER_SPAWN_X, PLAYER_SPAWN_Y);
+    // Ennemis (BM-08) : réinstanciés sur les spawns du nouveau niveau — les
+    // ancres de l'ancienne génération ont été effacées par `bombs.clear()`.
+    enemies = new EnemySystem(level, map, bombs, explosions);
+    // La porte peut être ailleurs : on reconstruit sa vue sur la nouvelle tuile.
+    doorView.dispose();
+    renderer.scene.remove(doorView.group);
+    doorView = new DoorView(level.width, level.height, door.doorPos);
+    renderer.addObject(doorView.group);
+    hud.setLevel(levelManager.levelNumber, levelManager.levelCount);
+  });
 
   // Détonation → calcul de la portée et des réactions en chaîne (BM-05).
   bus.on('bomb:exploded', ({ x, y }) => {
@@ -82,23 +136,18 @@ function main(): void {
     state.status = 'game-over';
   });
 
-  // Rendu (Three.js) + interface (DOM)
-  const renderer = new GameRenderer(container);
-  renderer.addObject(levelGroup);
-  renderer.addObject(playerMesh);
-  renderer.addObject(bombView.group);
-  renderer.addObject(explosionView.group);
-  renderer.addObject(enemyView.group);
-  renderer.addObject(itemView.group);
-  renderer.addObject(doorView.group);
-  const hud = new Hud(document.body);
-
   window.addEventListener('resize', () => {
     renderer.resize(window.innerWidth, window.innerHeight);
   });
 
   const loop = new GameLoop({
     update: (dt) => {
+      // BM-12 : la transition (fondu + chargement) avance même quand le monde
+      // est gelé ; pendant `fading-out`/`fading-in`, seuls ce système et le
+      // voile de fondu sont animés.
+      levelManager.update(dt);
+      if (!levelManager.isPlaying) return;
+
       updateState(state, dt);
       // BM-10 : après `game:over` le jeu est figé — plus aucune mise à jour.
       if (state.status !== 'running') return;
@@ -143,6 +192,20 @@ function main(): void {
       // dégâts des explosions de cette frame ; gère mort/respawn, score et
       // fin de partie (`game:over` fige le jeu à la frame suivante).
       combat.update(dt);
+      // BM-12 : le joueur posé sur la porte ouverte sort du niveau — la
+      // transition (fondu 0.5 s) démarre, puis chargement du niveau suivant ou
+      // `game:victory` (dernier niveau, hook BM-13). Vérifié APRÈS combat : un
+      // joueur mort cette frame sur la tuile de la porte respawn au lieu de
+      // passer le niveau (BM-10).
+      if (combat.playerPhase === 'alive') {
+        const doorPos = door.doorPos;
+        if (door.doorOpen && doorPos !== null) {
+          const tile = player.tilePos;
+          if (player.isSettled && tile.x === doorPos.x && tile.y === doorPos.y) {
+            levelManager.onDoorCrossed();
+          }
+        }
+      }
     },
     render: () => {
       hud.update(state);
@@ -162,6 +225,8 @@ function main(): void {
       enemyView.sync(enemies.activeEnemies);
       itemView.sync(items.activeItems);
       doorView.sync({ hasKey: door.hasKey, doorOpen: door.doorOpen, openProgress: door.openProgress });
+      // Voile de fondu (BM-12) : noir pendant les transitions, invisible sinon.
+      fade.setOpacity(levelManager.fadeProgress);
       renderer.render();
     },
   });

@@ -81,6 +81,12 @@ export class ExplosionSystem {
     this.range = Math.max(1, n);
   }
 
+  /** Retire les explosions actives et réactions en chaîne (nouveau niveau, BM-12). */
+  clear(): void {
+    this.explosions.clear();
+    this.pendingChains.length = 0;
+  }
+
   /** Explosions actives (copie lecture seule, pour le rendu). */
   get activeExplosions(): readonly Explosion[] {
     return [...this.explosions];
