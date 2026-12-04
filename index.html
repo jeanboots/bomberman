@@ -70,6 +70,50 @@
         pointer-events: none;
         z-index: 10;
       }
+
+      /* Écrans du jeu (BM-13) — overlays plein écran : menu, pause, game over, victoire. */
+      .screen {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+        align-items: center;
+        justify-content: center;
+        background: rgba(30, 34, 43, 0.85);
+        font-family: 'Courier New', monospace;
+        color: #ffffff;
+        text-align: center;
+        user-select: none;
+        z-index: 20;
+      }
+
+      .screen.hidden {
+        display: none;
+      }
+
+      .screen-title {
+        font-size: 56px;
+        font-weight: bold;
+        letter-spacing: 10px;
+        color: #ffd23f;
+      }
+
+      .screen-score {
+        font-size: 24px;
+        letter-spacing: 3px;
+      }
+
+      .screen-subtitle {
+        font-size: 18px;
+        letter-spacing: 1px;
+        opacity: 0.9;
+      }
+
+      .screen-hint {
+        font-size: 13px;
+        opacity: 0.6;
+      }
     </style>
   </head>
   <body>

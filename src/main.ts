@@ -1,5 +1,6 @@
 import { GameLoop } from './game/loop';
 import { createInitialState, updateState } from './game/state';
+import { GameStateMachine } from './game/stateMachine';
 import { KeyboardInput } from './game/input';
 import { PLAYER_SPAWN_X, PLAYER_SPAWN_Y } from './game/config';
 import { bus } from './game/events';
@@ -23,6 +24,8 @@ import { LevelManager } from './systems/levelManager';
 import { Hud } from './ui/hud';
 import { EnemyView } from './render/enemy';
 import { FadeOverlay } from './ui/fade';
+import { GameScreens } from './ui/screens';
+import type { LevelData } from './levels/level';
 import level1Data from './levels/level1.json';
 import level2Data from './levels/level2.json';
 import level3Data from './levels/level3.json';
@@ -92,11 +95,17 @@ function main(): void {
   // Voile de fondu noir entre les niveaux (BM-12).
   const fade = new FadeOverlay(document.body);
 
-  // BM-12 : chargement du niveau suivant — émis par `LevelManager` quand le
-  // fondu de sortie est terminé. On recharge la carte et on réinitialise tous
-  // les systèmes (power-ups compris) ; le monde reste gelé pendant le fondu
-  // d'entrée qui se fait dessus.
-  bus.on('level:change', ({ level }) => {
+  // Machine à états du jeu (BM-13) : MENU → PLAYING ⇄ PAUSED → GAME_OVER / VICTORY.
+  // Démarre au menu : le monde est construit mais gelé derrière l'écran titre.
+  const machine = new GameStateMachine();
+  // Écrans en overlay DOM (BM-13) — pas de Three.js.
+  const screens = new GameScreens(document.body);
+  screens.show(machine.current);
+
+  // Chargement d'un niveau (BM-12/BM-13) : on recharge la carte et on
+  // réinitialise tous les systèmes (power-ups compris). Sert au passage au
+  // niveau suivant (`level:change`) et au restart complet (retour niveau 1).
+  function loadLevel(level: LevelData): void {
     levelData = level;
     map.load(level);
     rebuildLevel(levelGroup, level);
@@ -111,13 +120,20 @@ function main(): void {
     // Ennemis (BM-08) : réinstanciés sur les spawns du nouveau niveau — les
     // ancres de l'ancienne génération ont été effacées par `bombs.clear()`.
     enemies = new EnemySystem(level, map, bombs, explosions);
+    // Le combat lit la génération courante (les contacts ennemis).
+    combat.setEnemies(enemies);
     // La porte peut être ailleurs : on reconstruit sa vue sur la nouvelle tuile.
     doorView.dispose();
     renderer.scene.remove(doorView.group);
     doorView = new DoorView(level.width, level.height, door.doorPos);
     renderer.addObject(doorView.group);
     hud.setLevel(levelManager.levelNumber, levelManager.levelCount);
-  });
+  }
+
+  // BM-12 : chargement du niveau suivant — émis par `LevelManager` quand le
+  // fondu de sortie est terminé. Le monde reste gelé pendant le fondu d'entrée
+  // qui se fait dessus.
+  bus.on('level:change', ({ level }) => loadLevel(level));
 
   // Détonation → calcul de la portée et des réactions en chaîne (BM-05).
   bus.on('bomb:exploded', ({ x, y }) => {
@@ -131,10 +147,30 @@ function main(): void {
   bus.on('enemy:killed', () => {
     combat.onEnemyKilled();
   });
-  // Plus aucune vie (BM-10) : le jeu se fige — BM-13 branchera son écran dessus.
-  bus.on('game:over', () => {
-    state.status = 'game-over';
+  // Plus aucune vie (BM-10) : le jeu se fige et l'écran game over s'affiche
+  // avec le score final (BM-13).
+  bus.on('game:over', ({ score }) => {
+    machine.transition('game-over');
+    screens.setScore(score);
+    screens.show(machine.current);
   });
+  // Dernier niveau terminé (BM-12) : écran de victoire avec le score final (BM-13).
+  bus.on('game:victory', () => {
+    machine.transition('victory');
+    screens.setScore(state.score);
+    screens.show(machine.current);
+  });
+
+  // Restart propre (BM-13) : tout l'état est réinitialisé — vies, score, temps,
+  // retour au niveau 1.
+  function restartGame(): void {
+    Object.assign(state, createInitialState());
+    combat.reset();
+    levelManager.reset();
+    loadLevel(levelManager.current);
+    machine.transition('playing');
+    screens.show(machine.current);
+  }
 
   window.addEventListener('resize', () => {
     renderer.resize(window.innerWidth, window.innerHeight);
@@ -142,6 +178,43 @@ function main(): void {
 
   const loop = new GameLoop({
     update: (dt) => {
+      // Les appuis sont consommés chaque frame, dans tous les états : un appui
+      // ne doit jamais « traverser » un changement d'état (mort BM-10, pause /
+      // menu / restart BM-13).
+      const enterPressed = input.consumeEnterPress();
+      const pausePressed = input.consumePausePress();
+      const spacePressed = input.consumeSpacePress();
+      const bombReleased = input.consumeBombRelease();
+
+      // États du jeu (BM-13) : le monde est gelé hors de la phase `playing`.
+      switch (machine.current) {
+        case 'menu':
+          if (enterPressed) {
+            machine.transition('playing');
+            screens.show(machine.current);
+          }
+          return;
+        case 'paused':
+          if (pausePressed) {
+            machine.transition('playing');
+            screens.show(machine.current);
+          }
+          return;
+        case 'game-over':
+        case 'victory':
+          if (enterPressed) restartGame();
+          return;
+        case 'playing':
+          break;
+      }
+
+      // Pause (BM-13) : P fige tout, y compris les transitions de niveau.
+      if (pausePressed) {
+        machine.transition('paused');
+        screens.show(machine.current);
+        return;
+      }
+
       // BM-12 : la transition (fondu + chargement) avance même quand le monde
       // est gelé ; pendant `fading-out`/`fading-in`, seuls ce système et le
       // voile de fondu sont animés.
@@ -149,13 +222,6 @@ function main(): void {
       if (!levelManager.isPlaying) return;
 
       updateState(state, dt);
-      // BM-10 : après `game:over` le jeu est figé — plus aucune mise à jour.
-      if (state.status !== 'running') return;
-      // Les appuis sont consommés chaque frame même pendant la mort : un
-      // relâchement d'Espace en cours de mort ne doit pas poser de bombe au
-      // respawn (BM-10).
-      const spacePressed = input.consumeSpacePress();
-      const bombReleased = input.consumeBombRelease();
       // BM-10 : pendant la mort / l'attente de respawn, le joueur est gelé —
       // ni déplacement, ni bombe.
       if (combat.playerPhase === 'alive') {
