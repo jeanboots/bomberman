@@ -46,9 +46,18 @@ export class CombatSystem {
   constructor(
     private readonly state: GameState,
     private readonly player: Player,
-    private readonly enemies: EnemySystem,
+    private enemies: EnemySystem,
     private readonly explosions: ExplosionSystem,
   ) {}
+
+  /**
+   * Remplace le système d'ennemis — à appeler quand il est réinstancié (nouveau
+   * niveau BM-12, restart BM-13), sinon les contacts ennemis seraient vérifiés
+   * contre la génération précédente (positions gelées).
+   */
+  setEnemies(enemies: EnemySystem): void {
+    this.enemies = enemies;
+  }
 
   /** Phase du joueur — le rendu en déduit mort / invisibilité / clignotement. */
   get playerPhase(): PlayerCombatPhase {
@@ -79,6 +88,17 @@ export class CombatSystem {
   /** Score courant (source de vérité : `GameState`). */
   get score(): number {
     return this.state.score;
+  }
+
+  /**
+   * Réinitialise la séquence de combat pour une nouvelle partie (BM-13) :
+   * joueur vivant, pas d'invincibilité, compteurs à zéro. Les vies et le
+   * score sont gérés dans `GameState` (réinitialisés par l'appelant).
+   */
+  reset(): void {
+    this.phase = 'alive';
+    this.phaseTimer = 0;
+    this.invincibleRemaining = 0;
   }
 
   /** Avance la séquence de mort/respawn et détecte les dégâts sur le joueur. */
